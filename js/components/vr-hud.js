@@ -58,7 +58,10 @@ AFRAME.registerComponent('vr-hud', {
       g.fillStyle = '#e6dcd2'; g.font = '700 40px Arial'; g.textAlign = 'left';
       g.fillText('Marcar o espaço  ' + d.count + ' / ' + d.min, 28, 62);
       g.fillStyle = '#9a958f'; g.font = '24px Arial';
-      wrap(g, 'Aponta para paredes e mesas e carrega no gatilho. B desfaz. A ou X concluem.', 28, 112, W - 56, 30, 3);
+      g.fillStyle = d.status && /aproximado/.test(d.status) ? '#d98a1a' : '#b3121a'; g.font = '600 24px Arial';
+      wrap(g, d.status || 'Aponta o comando para paredes e mesas.', 28, 106, W - 56, 28, 2);
+      g.fillStyle = '#9a958f'; g.font = '22px Arial';
+      wrap(g, 'Gatilho marca. B desfaz. A ou X concluem (pode ser com poucos pontos).', 28, 190, W - 56, 28, 2);
       this.tex.needsUpdate = true; return;
     }
     if (st.phase === 'ended') {

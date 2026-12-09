@@ -83,8 +83,8 @@
         DR.ui.hide('placing');
         resolve(placer.stop());
       };
-      const onHelp = () => { if (placer.anchors.length) finish(); };
-      const onEnter = (e) => { if (e.key === 'enter' && placer.anchors.length) finish(); };
+      const onHelp = () => finish();
+      const onEnter = (e) => { if (e.key === 'enter') finish(); };
       const auto = setInterval(() => { if (headset && placer.anchors.length >= 12) finish(); }, 500);
       const cleanup = () => { clearInterval(auto); DR.bus.off('help', onHelp); DR.bus.off('key', onEnter); $('btn-finish').onclick = null; $('btn-undo').onclick = null; };
       $('btn-finish').onclick = finish;

@@ -49,7 +49,20 @@ AFRAME.registerComponent('anchor-placer', {
         const vs = await session.requestReferenceSpace('viewer');
         this.hitSource = await session.requestHitTestSource({ space: vs });
         this.mode = 'hittest';
+        this.session = session;
+        this.t0 = performance.now(); this.lastReal = 0; this.status = '';
         session.addEventListener('end', () => { this.hitSource = null; });
+        // No Quest o jogador aponta com o COMANDO: o hit-test passa a sair do raio do comando (e não do olhar).
+        this.useController = async () => {
+          const src = [...session.inputSources].find((i) => i.targetRayMode === 'tracked-pointer');
+          if (!src || src === this.ctrlSrc) return;
+          let hs = null;
+          try { hs = await session.requestHitTestSource({ space: src.targetRaySpace, entityTypes: ['plane', 'mesh'] }); }
+          catch (e) { try { hs = await session.requestHitTestSource({ space: src.targetRaySpace }); } catch (e2) { hs = null; } }
+          if (hs) { if (this.hitSource) { try { this.hitSource.cancel(); } catch (e) {} } this.hitSource = hs; this.ctrlSrc = src; }
+        };
+        session.addEventListener('inputsourceschange', this.useController);
+        this.useController();
       } catch (e) {
         console.warn('Hit-test indisponível, a usar marcação por olhar:', e);
         this.mode = 'gaze';
@@ -64,6 +77,8 @@ AFRAME.registerComponent('anchor-placer', {
     this.reticle.visible = false;
     DR.bus.off('action', this._action);
     DR.bus.off('cancel', this._cancel);
+    if (this.session && this.useController) this.session.removeEventListener('inputsourceschange', this.useController);
+    this.ctrlSrc = null;
     if (this.hitSource) { try { this.hitSource.cancel(); } catch (e) {} this.hitSource = null; }
     this.clearMarkers();
     return this.anchors.slice();
@@ -133,7 +148,30 @@ AFRAME.registerComponent('anchor-placer', {
       }
     }
 
+    // sem superfícies detetadas durante uns segundos: marca onde o raio aponta (aproximado), para não ficar preso
+    if (this.mode === 'hittest') {
+      const now = performance.now();
+      if (hit) this.lastReal = now;
+      const waiting = now - Math.max(this.lastReal, this.t0 || now);
+      if (!hit && waiting > 2500) {
+        const sys = sc.systems['dr-interaction'];
+        sys.aim(this.o, this.d);
+        if (this.d.y < -0.2) { const t = -this.o.y / this.d.y; hit = { pos: this.o.clone().addScaledVector(this.d, t), normal: new THREE.Vector3(0, 1, 0), fake: true }; }
+        else hit = { pos: this.o.clone().addScaledVector(this.d, 2.5), normal: new THREE.Vector3(-this.d.x, 0, -this.d.z).normalize(), fake: true };
+      }
+      const st = !hit ? 'procurar' : hit.fake ? 'aproximado' : 'ok';
+      if (st !== this.status) {
+        this.status = st;
+        DR.ui.placing(this.anchors.length, this.min, undefined, {
+          procurar: 'A procurar superfícies… aponta o comando para uma parede ou mesa.',
+          ok: 'Superfície detetada: carrega no gatilho para marcar.',
+          aproximado: 'Sem deteção automática: a marcar onde apontas (aproximado).',
+        }[st]);
+      }
+    }
+
     this.hit = hit;
+    this.reticle.material.color.setHex(hit && hit.fake ? 0xd98a1a : 0xb3121a);
     this.reticle.visible = !!hit;
     if (hit) {
       this.reticle.position.copy(hit.pos).addScaledVector(hit.normal, 0.012);

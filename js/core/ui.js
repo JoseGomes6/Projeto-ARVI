@@ -132,9 +132,11 @@
     },
 
     /* ---------- marcação do espaço ---------- */
-    placing(count, min, text) {
-      DR.bus.emit('placing-changed', { count, min, text: text || this._placingText });
+    placing(count, min, text, status) {
       if (text) this._placingText = text;
+      if (status !== undefined) this._placingStatus = status;
+      DR.bus.emit('placing-changed', { count, min, text: this._placingText, status: this._placingStatus });
+      if (status) $('placing-count').dataset.status = status;
       $('placing-count').textContent = count + ' / ' + min + (count >= min ? '  ✓' : '');
       if (text) $('placing-text').textContent = text;
     },
