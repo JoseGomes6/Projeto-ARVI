@@ -17,7 +17,10 @@
   <script src="js/core/story.js"></script>
   <script src="js/core/input.js"></script>
   <script src="js/core/ui.js"></script>
+  <script src="js/core/book.js"></script>
+  <script src="js/components/book-hand.js"></script>
   <!-- componentes A-Frame -->
+  <script src="js/components/lathe.js"></script>
   <script src="js/components/flashlight.js"></script>
   <script src="js/components/hidden-clue.js"></script>
   <script src="js/components/interaction.js"></script>
@@ -41,6 +44,23 @@
            device-orientation-permission-ui="enabled: true"
            webxr="optionalFeatures: local-floor, bounded-floor, hit-test, anchors, hand-tracking; overlayElement: #overlay"
            dark-veil anchor-placer>
+    <!-- materiais reutilizáveis (A-Frame: mixins) -->
+    <a-assets>
+      <canvas id="book-canvas" width="640" height="800"></canvas>
+      <img id="t-knurl" src="assets/tex/knurl.png">
+      <img id="i-halo" src="assets/halo.png">
+      <img id="t-leather" src="assets/tex/leather.jpg">
+      <img id="t-paper" src="assets/tex/paper.jpg">
+      <a-mixin id="steel" material="color: #7a7d88; roughness: 0.4; metalness: 0.7; emissive: #16161b"></a-mixin>
+      <a-mixin id="steel-light" material="color: #a0a2ac; roughness: 0.3; metalness: 0.8; emissive: #1a1a20"></a-mixin>
+      <a-mixin id="rubber" material="color: #2a2a2d; roughness: 0.85; emissive: #0b0b0c"></a-mixin>
+      <a-mixin id="leather" material="color: #2e1a10; roughness: 0.85; emissive: #0e0805"></a-mixin>
+      <a-mixin id="paper" material="color: #8f8878; roughness: 0.95; emissive: #12110e"></a-mixin>
+      <a-mixin id="leather-plain" material="src: #t-leather; roughness: 0.8; color: #a89a90"></a-mixin>
+      <a-mixin id="gilt" material="color: #9a7a3a; roughness: 0.35; metalness: 0.8; emissive: #1d1608"></a-mixin>
+      <a-mixin id="red" material="color: #b3121a; roughness: 0.45; metalness: 0.3; emissive: #3a0406"></a-mixin>
+    </a-assets>
+
     <!-- luz ambiente quase nula (também evita as luzes por defeito do A-Frame) -->
     <a-entity id="ambient" light="type: ambient; color: #1a1c26; intensity: 0.05"></a-entity>
 
@@ -50,7 +70,89 @@
     <a-entity id="rig" locomotion>
       <a-entity id="head" camera="fov: 80; near: 0.05; far: 60" position="0 1.6 0"
                 look-controls="pointerLockEnabled: false; touchEnabled: true">
-        <a-entity id="torch" flashlight></a-entity>
+        <!-- LANTERNA (aspeto em HTML): o #lamp é a lanterna física. A lente fica na origem e o corpo estende-se para +Z.
+             Na cabeça aparece em baixo à direita; no Quest passa para o comando direito (ver flashlight.js). Sem mãos. -->
+        <a-entity id="torch" flashlight>
+          <a-entity id="lamp" position="0.17 -0.17 -0.45" rotation="3 -4 0">
+            <!-- a lanterna treme ao de leve (animação declarativa): o feixe e o modelo acompanham -->
+            <a-entity id="lamp-sway"
+                      animation__pos="property: position; from: 0 0 0; to: 0.004 -0.006 0.003; dir: alternate; loop: true; dur: 2300; easing: easeInOutSine"
+                      animation__rot="property: rotation; from: 0 0 0; to: 0.7 -0.5 0.3; dir: alternate; loop: true; dur: 3100; easing: easeInOutSine">
+              <a-entity id="spot" light="type: spot; color: #ffedd2; intensity: 15; distance: 15; decay: 1.7; angle: 17; penumbra: 1; castShadow: true;
+                                         shadowMapWidth: 1024; shadowMapHeight: 1024; shadowBias: -0.0004; shadowCameraNear: 0.08; shadowCameraFar: 15"></a-entity>
+
+              <a-entity id="lamp-model" scale="1.15 1.15 1.15" rotation="0 0 -7">
+                <!-- corpo torneado em alumínio (peças "lathe": perfil rodado), cabo serrilhado, anel vermelho e tampa -->
+                <a-entity mixin="steel" geometry="primitive: lathe; profile: 0.0272 0, 0.0300 0.004, 0.0302 0.030, 0.0300 0.050, 0.0262 0.057, 0.0215 0.063, 0.0190 0.070, 0.0178 0.082, 0.0176 0.100, 0.0176 0.224, 0.0188 0.229, 0.0200 0.234, 0.0204 0.248, 0.0204 0.262, 0.0192 0.271, 0.0140 0.277, 0.0001 0.2795; segments: 48"></a-entity>
+                <a-entity mixin="steel-light" geometry="primitive: lathe; profile: 0.0240 0.0004, 0.0290 0.0004, 0.0300 0.0030, 0.0300 0.0075, 0.0262 0.0085, 0.0240 0.0060; segments: 40"></a-entity>
+                <a-entity mixin="red" geometry="primitive: lathe; profile: 0.0180 0.0645, 0.0215 0.0645, 0.0217 0.0710, 0.0180 0.0710; segments: 32"></a-entity>
+                <a-cylinder radius="0.0183" height="0.098" position="0 0 0.155" rotation="90 0 0" segments-radial="48"
+                            material="src: #t-knurl; repeat: 7 2; metalness: 0.75; roughness: 0.5; color: #d6d6dc"></a-cylinder>
+                <a-entity mixin="steel-light" geometry="primitive: lathe; profile: 0.0178 0.0995, 0.0189 0.0995, 0.0189 0.1025, 0.0178 0.1025; segments: 32"></a-entity>
+                <a-entity mixin="steel-light" geometry="primitive: lathe; profile: 0.0178 0.1095, 0.0189 0.1095, 0.0189 0.1125, 0.0178 0.1125; segments: 32"></a-entity>
+                <a-entity mixin="steel-light" geometry="primitive: lathe; profile: 0.0178 0.1975, 0.0189 0.1975, 0.0189 0.2005, 0.0178 0.2005; segments: 32"></a-entity>
+                <a-entity mixin="steel-light" geometry="primitive: lathe; profile: 0.0178 0.2075, 0.0189 0.2075, 0.0189 0.2105, 0.0178 0.2105; segments: 32"></a-entity>
+                <!-- argola da cauda e botão de borracha com LED -->
+                <a-torus mixin="steel-light" radius="0.0085" radius-tubular="0.0018" position="0 0 0.289" rotation="0 90 0"></a-torus>
+                <a-cylinder mixin="rubber" radius="0.0072" height="0.022" position="0 0.0212 0.092" rotation="90 0 0"></a-cylinder>
+                <a-sphere id="lamp-led" radius="0.0029" position="0 0.0252 0.092" material="shader: flat; color: #ff2a2a"></a-sphere>
+                <!-- refletor cromado, vidro (a luz sai daqui) e brilho -->
+                <a-entity geometry="primitive: lathe; profile: 0.0000 0.0250, 0.0029 0.0248, 0.0057 0.0242, 0.0086 0.0231, 0.0115 0.0216, 0.0143 0.0198, 0.0172 0.0174, 0.0201 0.0147, 0.0229 0.0116, 0.0258 0.0080; segments: 36" material="color: #dcdce2; metalness: 1; roughness: 0.12; side: double"></a-entity>
+                <a-circle id="lamp-lens" radius="0.0268" position="0 0 0.0012" rotation="0 180 0" material="shader: flat; color: #fff1dc"></a-circle>
+                <a-plane id="lamp-halo" width="0.17" height="0.17" position="0 0 -0.012" rotation="0 180 0"
+                         material="shader: flat; src: #i-halo; transparent: true; blending: additive; depthWrite: false"></a-plane>
+                <!-- luz própria só para o modelo se ver (alcance curto: não ilumina a sala) -->
+                <a-entity light="type: point; color: #ffe6c4; intensity: 0.5; distance: 0.4; decay: 2" position="0 0.05 0.14"></a-entity>
+              </a-entity>
+            </a-entity>
+          </a-entity>
+        </a-entity>
+
+        <!-- LIVRO DE NOTAS (aspeto em HTML). Fechado: paira em baixo à esquerda, com a fita vermelha a sair. Aberto (tecla N / botão Y):
+             sobe para a frente da vista, a capa abre e a página aparece, desenhada pelo JS no canvas #book-canvas.
+             As poses (aberto/fechado) são animações; o #book-sway só balança ao de leve. -->
+        <a-entity id="book-hand" book-hand position="-0.17 -0.2 -0.4" rotation="-55 18 8"
+                  animation__pos="property: position; to: -0.17 -0.2 -0.4; dur: 420; easing: easeInOutCubic; startEvents: book-close"
+                  animation__rot="property: rotation; to: -55 18 8; dur: 420; easing: easeInOutCubic; startEvents: book-close"
+                  animation__scl="property: scale; to: 1 1 1; dur: 420; easing: easeInOutCubic; startEvents: book-close"
+                  animation__pos2="property: position; to: -0.05 -0.07 -0.32; dur: 420; easing: easeInOutCubic; startEvents: book-open"
+                  animation__rot2="property: rotation; to: -8 6 0; dur: 420; easing: easeInOutCubic; startEvents: book-open"
+                  animation__scl2="property: scale; to: 1.75 1.75 1.75; dur: 420; easing: easeInOutCubic; startEvents: book-open">
+          <a-entity id="book-sway"
+                    animation__a="property: position; from: 0 0 0; to: 0.003 -0.004 0.002; dir: alternate; loop: true; dur: 2600; easing: easeInOutSine"
+                    animation__b="property: rotation; from: 0 0 0; to: 0.5 -0.4 0.3; dir: alternate; loop: true; dur: 3400; easing: easeInOutSine">
+            <!-- capa de trás e lombada de couro, com três nervuras douradas -->
+            <a-box mixin="leather-plain" width="0.172" height="0.238" depth="0.007" position="0 0 -0.0155"></a-box>
+            <a-box mixin="leather-plain" width="0.016" height="0.238" depth="0.04" position="-0.079 0 0.0005"></a-box>
+            <a-box mixin="gilt" width="0.018" height="0.005" depth="0.042" position="-0.079 0.075 0.0005"></a-box>
+            <a-box mixin="gilt" width="0.018" height="0.005" depth="0.042" position="-0.079 0 0.0005"></a-box>
+            <a-box mixin="gilt" width="0.018" height="0.005" depth="0.042" position="-0.079 -0.075 0.0005"></a-box>
+            <!-- miolo: folhas (com cantos ligeiramente mais curtos que a capa) -->
+            <a-box mixin="paper" width="0.152" height="0.224" depth="0.028" position="0.004 0 0"></a-box>
+            <a-box material="color: #6d6757; roughness: 1" width="0.1525" height="0.0005" depth="0.026" position="0.004 0.0742 0"></a-box>
+            <a-box material="color: #6d6757; roughness: 1" width="0.1525" height="0.0005" depth="0.026" position="0.004 -0.0742 0"></a-box>
+            <!-- página visível (canvas) -->
+            <a-plane id="book-page" visible="false" width="0.15" height="0.1875" position="0.004 0 0.0145"
+                     material="shader: flat; src: #book-canvas"></a-plane>
+            <!-- fita vermelha de marcador, a sair por baixo -->
+            <a-box mixin="red" width="0.007" height="0.09" depth="0.0012" position="0.035 -0.145 0.0155" rotation="0 0 4"></a-box>
+            <a-box mixin="red" width="0.007" height="0.014" depth="0.0012" position="0.0393 -0.1935 0.0155" rotation="0 0 -22"></a-box>
+            <!-- capa da frente, articulada na lombada: abre com uma animação -->
+            <a-entity id="book-cover" position="-0.085 0 0.0185"
+                      animation__open="property: rotation; to: 0 -168 0; dur: 450; easing: easeInOutQuad; startEvents: book-open"
+                      animation__close="property: rotation; to: 0 0 0; dur: 450; easing: easeInOutQuad; startEvents: book-close">
+              <a-box material="src: #t-leather; roughness: 0.78; color: #cfc3bb" width="0.172" height="0.238" depth="0.007" position="0.086 0 0"></a-box>
+              <!-- guarda (interior da capa): vê-se quando o livro está aberto -->
+              <a-plane material="src: #t-paper; roughness: 1" width="0.16" height="0.226" position="0.086 0 -0.0037" rotation="0 180 0"></a-plane>
+              <!-- protetores de canto em latão -->
+              <a-box mixin="gilt" width="0.017" height="0.017" depth="0.0085" position="0.1675 0.1135 0"></a-box>
+              <a-box mixin="gilt" width="0.017" height="0.017" depth="0.0085" position="0.1675 -0.1135 0"></a-box>
+            </a-entity>
+            <!-- luz fraca só para o livro se ver (alcance curto) -->
+            <a-entity light="type: point; color: #ffe6c4; intensity: 0.12; distance: 0.45; decay: 2" position="0 0.03 0.12"></a-entity>
+          </a-entity>
+        </a-entity>
+
         <a-entity id="hud3d" vr-hud></a-entity>
       </a-entity>
       <a-entity id="handR" laser-controls="hand: right" raycaster="objects: .nothing; lineColor: #b3121a; lineOpacity: 0.35"></a-entity>
@@ -114,8 +216,8 @@
           <ul>
             <li>A lanterna aponta para onde olhas. Só vês uma pista se a luz lhe chegar diretamente.</li>
             <li>Anda pela sala e olha também para cima e para trás.</li>
-            <li>Computador: <kbd>WASD</kbd> anda, <kbd>E</kbd> ou clique usa, <kbd>F</kbd> liga a lanterna, <kbd>Q</kbd> fecha o painel, <kbd>H</kbd> ajuda.</li>
-            <li>VR (Quest): o comando direito é a lanterna. Gatilho usa, grip liga a lanterna, A dica, B fecha, X menu, Y som. Stick esquerdo anda e direito roda.</li>
+            <li>Computador: <kbd>WASD</kbd> anda, <kbd>E</kbd> ou clique usa, <kbd>F</kbd> liga a lanterna, <kbd>Q</kbd> fecha o painel, <kbd>N</kbd> livro de notas, <kbd>H</kbd> ajuda.</li>
+            <li>VR (Quest): o comando direito é a lanterna. Gatilho usa, grip liga a lanterna, A dica, B fecha, X menu, Y livro de notas. Stick esquerdo anda e direito roda.</li>
             <li>AR: toca nas paredes e mesas para marcar a sala; depois toca para usar.</li>
           </ul>
         </div>
@@ -140,12 +242,11 @@
         <div class="hud-count">Pistas <span id="hud-found">0</span>/<span id="hud-total">4</span></div>
       </div>
       <div class="hud-objective" id="hud-objective"></div>
-      <div class="hud-notebook" id="hud-notebook"></div>
       <div class="hud-buttons">
         <button id="btn-hint" class="icon text" title="Dica (G)" aria-label="Dica">Dica</button>
         <button id="btn-sound" class="icon text" title="Som (M)" aria-label="Som">Som</button>
         <button id="btn-help" class="icon" title="Ajuda (H)" aria-label="Ajuda">?</button>
-        <button id="btn-journal" class="icon text" title="Notas" aria-label="Notas">Notas</button>
+        <button id="btn-book" class="icon text" title="Livro de notas (N)" aria-label="Livro de notas">Livro</button>
       </div>
     </section>
 
@@ -162,20 +263,20 @@
           <li>Aponta a lanterna: só o que o feixe apanha aparece.</li>
           <li><kbd>E</kbd>, clique ou gatilho: usar o que estás a apontar.</li>
           <li><kbd>F</kbd> liga e desliga a lanterna. A roda do rato fecha ou abre o feixe.</li>
-          <li><kbd>G</kbd> pede uma dica. <kbd>M</kbd> liga ou desliga o som.</li>
+          <li><kbd>N</kbd> abre o livro de notas (as pistas que encontras escrevem-se lá). <kbd>G</kbd> pede uma dica. <kbd>M</kbd> liga ou desliga o som.</li>
           <li><kbd>Q</kbd> ou botão B: fechar o painel aberto.</li>
         </ul>
         <button class="small primary" data-close="modal-help">Fechar</button>
       </div>
     </section>
 
-    <section id="modal-journal" class="modal ui hidden">
-      <div class="modal-box">
-        <h3>Notas</h3>
-        <ol id="journal-list"></ol>
-        <button class="small primary" data-close="modal-journal">Fechar</button>
-      </div>
-    </section>
+    <!-- navegação do livro (rato/toque); no teclado: setas ← → -->
+    <div id="book-nav" class="ui hidden">
+      <button id="book-prev" class="small">‹</button>
+      <span id="book-count"></span>
+      <button id="book-next" class="small">›</button>
+      <button id="book-close" class="small primary">Guardar</button>
+    </div>
 
     <section id="end" class="screen ui hidden">
       <div class="menu-inner">

@@ -44,7 +44,7 @@ AFRAME.registerComponent('locomotion', {
     if (k.KeyS || k.ArrowDown) mz += 1;
     if (k.KeyA || k.ArrowLeft) mx -= 1;
     if (k.KeyD || k.ArrowRight) mx += 1;
-    if (sc.is('vr-mode')) { mx += this.stick.x; mz += this.stick.y; }
+    if (sc.is('vr-mode') && !(DR.book && DR.book.isOpen())) { mx += this.stick.x; mz += this.stick.y; }
     if (!mx && !mz) return;
     const len = Math.hypot(mx, mz);
     if (len > 1) { mx /= len; mz /= len; }

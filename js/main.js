@@ -180,6 +180,7 @@
   function ready() {
     initMenuLight();
     DR.ui.init();
+    DR.book.init();
     DR.input.init(scene);
     setupMenu();
     if (params.has('autostart')) startGame();

@@ -26,6 +26,7 @@
     symbolsFound: [],
     relationsFound: [],    // [{a,b}]
     journal: [],           // mensagens de narrativa
+    notes: [],             // notas do livro (pistas encontradas, pela ordem em que foram achadas)
 
     foundTotal() { let n = 0; for (let i = 1; i <= DR.config.maxLevel; i++) n += this.levelClues[i]; return n; },
     totalClues() { let n = 0; for (let i = 1; i <= DR.config.maxLevel; i++) n += this.levelTotals[i]; return n; },
@@ -43,6 +44,7 @@
       this.symbolsFound = [];
       this.relationsFound = [];
       this.journal = [];
+      this.notes = [];
     },
   };
 })();

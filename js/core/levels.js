@@ -102,6 +102,11 @@
     if (info.group === 'digit') st.codeFound[info.pos] = info.value;
     else if (info.group === 'symbol') { if (!st.symbolsFound.includes(info.sym)) st.symbolsFound.push(info.sym); }
     else if (info.group === 'relation') st.relationsFound.push({ a: info.a, b: info.b });
+    // o livro escreve sozinho a pista, pela ordem em que foi encontrada
+    if (info.group === 'digit') st.notes.push({ level: lv, kind: 'digit', value: info.value, dots: info.pos + 1 });
+    else if (info.group === 'piece') st.notes.push({ level: lv, kind: 'fragment', sym: st.puzzleSolution[info.idx], dots: info.idx + 1 });
+    else if (info.group === 'symbol') st.notes.push({ level: lv, kind: 'symbol', sym: info.sym });
+    else if (info.group === 'relation') st.notes.push({ level: lv, kind: 'relation', a: info.a, b: info.b });
     DR.audio.found();
     DR.ui.flash('red', 90);
     DR.ui.updateHud();
@@ -195,7 +200,7 @@
       // a porta existe desde o início (fechada, só visível quando iluminada)
       door = DR.props.door(l.door);
       DR.ui.say(S.intro);
-      if (DR.ui.isHeadset()) DR.ui.say('Gatilho usa. Grip liga a lanterna. A dá uma dica. X abre o menu.', { journal: false });
+      if (DR.ui.isHeadset()) DR.ui.say('Gatilho usa. Grip liga a lanterna. A dá uma dica. X abre o menu. Y abre o livro de notas.', { journal: false });
       this.start(1);
     },
 
@@ -208,6 +213,7 @@
       levelEls.forEach((e) => DR.props.remove(e)); levelEls = [];
       builders[n]();
       DR.ui.updateHud();
+      DR.bus.emit('level-started', n);
       if (n > 1) {
         await DR.ui.titleCard(S.levels[n].title, S.levels[n].sub, 2800);
         DR.bus.emit('torch-flicker', { ms: 900 });

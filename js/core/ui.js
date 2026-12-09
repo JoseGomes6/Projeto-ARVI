@@ -4,33 +4,8 @@
   const $ = (id) => document.getElementById(id);
   let subTimer = null, subQueue = [], subBusy = false, typeTimer = null;
 
-  const thumbCache = {};
-  function thumb(key) {
-    if (!thumbCache[key]) thumbCache[key] = DR.textures.glyph(key).canvas.toDataURL();
-    return thumbCache[key];
-  }
-
-  /** Dados do caderno de notas (partilhados pelo HUD DOM e pelo HUD 3D). */
-  function notebookData() {
-    const st = DR.state, out = [];
-    if (st.level === 1) {
-      st.codeFound.forEach((v) => out.push({ type: 'text', text: v == null ? '_' : String(v), empty: v == null }));
-    } else if (st.level === 2) {
-      for (let i = 0; i < 4; i++) {
-        const has = st.piecesCollected.includes(i);
-        out.push(has ? { type: 'img', key: 'frag:' + st.puzzleSolution[i] + ':' + (i + 1) } : { type: 'text', text: '?', empty: true });
-      }
-    } else if (st.level === 3) {
-      st.symbolsFound.forEach((s) => out.push({ type: 'sym', name: s }));
-      if (st.symbolsFound.length && st.relationsFound.length) out.push({ type: 'sep' });
-      st.relationsFound.forEach((r) => out.push({ type: 'rel', a: r.a, b: r.b }));
-      if (!out.length) out.push({ type: 'text', text: '· · ·', empty: true });
-    }
-    return out;
-  }
-
   DR.ui = {
-    $, notebookData,
+    $,
 
     init() {
       document.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => $(b.dataset.close).classList.add('hidden')));
@@ -39,7 +14,7 @@
       const snd = () => { $('btn-sound').textContent = DR.audio.isMuted() ? 'Mudo' : 'Som'; };
       $('btn-sound').addEventListener('click', () => { DR.audio.toggleMute(); snd(); });
       DR.bus.on('mute-toggle', () => { DR.audio.toggleMute(); snd(); this.toast(DR.audio.isMuted() ? 'Som desligado' : 'Som ligado', 1200); });
-      $('btn-journal').addEventListener('click', () => { this.renderJournal(); this.toggleModal('modal-journal'); });
+      $('btn-book').addEventListener('click', () => DR.bus.emit('book'));
       // evita que toques na UI sejam interpretados como "select" XR
       document.querySelectorAll('.ui, .ui *, button').forEach((el) => el.addEventListener('beforexrselect', (e) => e.preventDefault()));
       // grão de filme animado
@@ -96,7 +71,6 @@
         title: S.title, objective: S.objective,
         found: st.levelClues[st.level], total: st.levelTotals[st.level],
         all: st.foundTotal(), allTotal: st.totalClues(),
-        notebook: notebookData(),
       };
     },
 
@@ -109,21 +83,6 @@
       $('hud-found').textContent = m.found;
       $('hud-total').textContent = m.total;
       $('hud-objective').textContent = m.objective;
-      const nb = $('hud-notebook');
-      nb.innerHTML = '';
-      m.notebook.forEach((it) => {
-        const d = document.createElement('div');
-        if (it.type === 'text') { d.className = 'nb-slot' + (it.empty ? ' empty' : ''); d.textContent = it.text; }
-        else if (it.type === 'img') { d.className = 'nb-slot'; d.innerHTML = '<img alt="">'; d.firstChild.src = thumb(it.key); }
-        else if (it.type === 'sym') { d.className = 'nb-slot'; d.innerHTML = '<img alt="">'; d.firstChild.src = thumb('sym:' + it.name); }
-        else if (it.type === 'sep') { d.className = 'nb-sep'; }
-        else if (it.type === 'rel') {
-          d.className = 'nb-rel';
-          d.innerHTML = '<img alt=""><b>→</b><img alt="">';
-          d.children[0].src = thumb('sym:' + it.a); d.children[2].src = thumb('sym:' + it.b);
-        }
-        nb.appendChild(d);
-      });
       DR.bus.emit('hud-changed', m);
     },
 
@@ -170,13 +129,6 @@
       this.show('titlecard');
       await DR.util.sleep(ms || 2800);
       this.hide('titlecard');
-    },
-
-    renderJournal() {
-      const ol = $('journal-list');
-      ol.innerHTML = '';
-      if (!DR.state.journal.length) ol.innerHTML = '<li>Ainda não encontraste nada.</li>';
-      DR.state.journal.forEach((t) => { const li = document.createElement('li'); li.textContent = t; ol.appendChild(li); });
     },
 
     /* ---------- marcação do espaço ---------- */

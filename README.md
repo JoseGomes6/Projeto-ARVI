@@ -6,7 +6,7 @@ A sala **não é fixa**: adapta-se ao espaço físico (AR hit-test), às dimens�
 
 ## Como correr
 
-Sem *build*: HTML + CSS + JS e A-Frame 1.6 incluído em `vendor/`.
+Sem *build*: HTML + CSS + JS e A-Frame 1.8 incluído em `vendor/`.
 
 ```bash
 python3 -m http.server 8000      # ou: npx serve .
@@ -14,12 +14,12 @@ python3 -m http.server 8000      # ou: npx serve .
 ```
 
 * **DEMO (PC)** — escolher *DEMO* e `START GAME`. Clicar no ecrã captura o rato.
-  `WASD` mover · `Shift` correr · `E`/clique interagir · `F` lanterna · roda do rato foca o feixe · `Q` fecha painéis · `H` ajuda.
+  `WASD` mover · `Shift` correr · `E`/clique interagir · `F` lanterna · roda do rato foca o feixe · `Q` fecha painéis · `N` livro de notas · `H` ajuda.
   Em telemóvel sem WebXR, a orientação do dispositivo controla a lanterna (toque = interagir).
 * **WebXR (Quest / Chrome Android)** — exige **HTTPS** (ou `localhost` via `adb reverse tcp:8000 tcp:8000`).
   Opções: `ngrok http 8000`, `npx local-ssl-proxy`, ou GitHub Pages.
   * **AR**: marca paredes/mesas/chão com a mira (toque / gatilho). A sala real fica quase preta, exceto onde o feixe passa.
-  * **VR**: sala virtual à medida. Comando direito = lanterna. Gatilho usa · grip liga/desliga a lanterna · A dica · B fecha o painel ou desfaz · X menu 3D (dica, som, notas, controlos) · Y som · stick esquerdo anda · stick direito roda 30º. Na marcação do espaço, A ou X concluem.
+  * **VR**: sala virtual à medida. Comando direito = lanterna. Gatilho usa · grip liga/desliga a lanterna · A dica · B fecha o painel ou desfaz · X menu 3D (dica, som, livro, controlos) · Y livro de notas · stick esquerdo anda · stick direito roda 30º. Na marcação do espaço, A ou X concluem.
 * `?reveal` no URL mostra todas as pistas (debug); `?autostart` salta o menu.
 
 ## Arquitetura
@@ -55,6 +55,14 @@ js/main.js                 menu, deteção WebXR, escolha de modo e espaço, arr
    (mesas, caixotes, estantes…) sem sobreposições; o jogador pode ainda marcar âncoras que passam a ter prioridade.
 3. `Layout.pick()` escolhe superfícies com **amostragem de máxima dispersão**, por isso as pistas ficam espalhadas e a
    disposição muda em cada partida (códigos, sequências e sigilo também são aleatórios).
+
+### Lanterna
+Uma lanterna de alumínio em primeira pessoa, sem mãos: luz *spot*, corpo torneado (geometria `lathe`, perfil rodado), cabo serrilhado, anel vermelho, botão com LED, refletor e vidro, tudo descrito em `index.html` (`#torch`) com primitivas do A-Frame e *mixins*; treme ao de leve (`animation`). Em primeira pessoa roda sempre para o ponto que a mira está a ver, por isso o centro do feixe coincide com o ponto do ecrã (`flashlight.js`, `aim()`). No Quest substitui o comando direito.
+
+### Livro de notas (na mão esquerda)
+As pistas encontradas **não ficam à vista no ecrã**. Escrevem-se sozinhas num livro de couro (capa gravada, lombada com nervuras, cantos em latão e fita vermelha) que paira em baixo à esquerda (tecla `N`, botão "Livro", ou Y no Quest / menu 3D). Abre com uma animação e dá para andar e apontar com ele aberto;
+pela ordem em que foram achadas: os números com os traços da posição, os fragmentos com o símbolo, os símbolos e as setas.
+O jogador tem de juntar as peças. Há uma página por nível e uma de diário. O modelo está em `index.html` (`#book-hand`, com as poses como animações) e o JS (`book.js`, `book-hand.js`) só guarda as notas e desenha a página. Setas ← → ou o stick esquerdo (Quest) viram a página.
 
 ### Mecânica da lanterna
 O feixe (`torch.beam`) é um cone matemático partilhado. Cada `hidden-clue` calcula o ângulo ao eixo do feixe (descontando

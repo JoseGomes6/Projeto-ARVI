@@ -84,14 +84,6 @@ button.small:hover { background: #1a1a1a; }
 .hud-count { color: var(--dim); }
 .hud-count span:first-of-type { color: var(--ink); font-weight: 600; }
 .hud-objective { position: absolute; top: 44px; left: 20px; max-width: min(340px, 60vw); font-size: 14px; line-height: 1.5; color: var(--dim); }
-.hud-notebook { position: absolute; left: 20px; bottom: 20px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; max-width: 70vw; }
-.nb-slot { min-width: 40px; height: 48px; display: flex; align-items: center; justify-content: center; border: 1px solid var(--faint); background: rgba(11,11,11,0.7); font: 600 24px "Courier New", monospace; color: var(--ink); }
-.nb-slot.empty { color: var(--faint); }
-.nb-slot img { width: 32px; height: 32px; }
-.nb-rel { display: flex; align-items: center; border: 1px solid var(--faint); padding: 2px 4px; background: rgba(11,11,11,.7); }
-.nb-rel img { width: 26px; height: 26px; }
-.nb-rel b { color: var(--dim); margin: 0 2px; }
-.nb-sep { width: 10px; }
 .hud-buttons { position: absolute; right: 20px; bottom: 20px; display: flex; gap: 6px; }
 button.icon { height: 34px; min-width: 34px; padding: 0 10px; background: rgba(11,11,11,.7); color: var(--ink); border: 1px solid var(--faint); font: 14px var(--sans); cursor: pointer; }
 button.icon:hover { border-color: var(--ink); }
@@ -155,3 +147,11 @@ button.icon:hover { border-color: var(--ink); }
 #menu .logo, #end .logo { font-family: "Special Elite", "Courier New", monospace; font-weight: 400; letter-spacing: 0; }
 #menu .light-hint { font-family: "Special Elite", "Courier New", monospace; }
 #menu input, #menu button { font-family: inherit; }
+
+/* livro de notas (barra de navegação; o livro está na mão, em 3D) */
+#book-nav { position: absolute; left: 50%; bottom: 20px; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; z-index: 12; }
+#book-count { color: var(--dim); font-variant-numeric: tabular-nums; min-width: 3.5em; text-align: center; font-size: 13px; }
+#book-nav button:disabled { opacity: .35; cursor: default; }
+
+.credits { margin: 14px 0 0; font-size: 12px; color: var(--faint); line-height: 1.5; }
+.credits em { font-style: normal; color: var(--dim); }

@@ -69,20 +69,13 @@
       const items = [
         ['Dica', 'Pedir uma dica', () => { DR.panels.close(); setTimeout(() => DR.bus.emit('hint'), 60); }],
         [DR.audio.isMuted() ? 'Som: desligado' : 'Som: ligado', 'Ligar ou desligar o som', (b) => { DR.audio.toggleMute(); set(b, 'label', DR.audio.isMuted() ? 'Som: desligado' : 'Som: ligado'); }],
-        ['Notas', 'Ver as notas encontradas', () => DR.panels.notes()],
+        ['Livro de notas', 'Abrir o livro de notas', () => { DR.panels.close(); setTimeout(() => DR.bus.emit('book'), 60); }],
         ['Controlos', 'Ver os botões do comando', () => DR.panels.controls()],
         ['Continuar', 'Fechar o menu', () => DR.panels.close()],
       ];
       items.forEach((it, i) => {
         const b = button(root, 0, 0.19 - i * 0.12, 0.5, 0.095, { label: it[0], size: 0.42 }, it[1], () => it[2](b));
       });
-    },
-
-    notes() {
-      const root = openRoot(0.64, 0.66, 'Notas', null);
-      const lines = DR.state.journal.slice(-7);
-      textBox(root, 0.01, 0.46, lines.length ? lines.map((l) => '• ' + l).join('\n') : 'Ainda não encontraste nada.');
-      button(root, 0, -0.27, 0.3, 0.075, { label: 'Voltar', size: 0.45 }, 'Voltar ao menu', () => DR.panels.menu());
     },
 
     controls() {
@@ -93,7 +86,7 @@
         'A: pedir uma dica',
         'B: fechar o painel / desfazer',
         'X: abrir este menu',
-        'Y: som ligado / desligado',
+        'Y: abrir o livro de notas',
         'Stick esquerdo: andar',
         'Stick direito: rodar (VR)',
       ].join('\n'));

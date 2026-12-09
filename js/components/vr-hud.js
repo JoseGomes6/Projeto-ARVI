@@ -76,25 +76,9 @@ AFRAME.registerComponent('vr-hud', {
     g.fillText(m.found + ' / ' + m.total, W - 28, 52);
     g.textAlign = 'left'; g.fillStyle = '#9a958f'; g.font = '24px Arial';
     wrap(g, m.objective, 28, 88, W - 56, 28, 2);
-    // caderno
-    let x = 28;
-    m.notebook.forEach((it) => {
-      if (it.type === 'text') {
-        g.strokeStyle = 'rgba(230,220,210,0.3)'; g.strokeRect(x, 150, 58, 62);
-        g.fillStyle = it.empty ? '#4a4846' : '#e6dcd2'; g.font = '700 38px "Courier New"'; g.textAlign = 'center';
-        g.fillText(it.text, x + 29, 194); x += 68;
-      } else if (it.type === 'img' || it.type === 'sym') {
-        const key = it.type === 'img' ? it.key : 'sym:' + it.name, c = DR.textures.glyph(key).canvas;
-        g.drawImage(c, x, 150, 62, 62); x += 70;
-      } else if (it.type === 'rel') {
-        g.drawImage(DR.textures.glyph('sym:' + it.a).canvas, x, 156, 48, 48);
-        g.fillStyle = '#b3121a'; g.font = '700 30px Arial'; g.textAlign = 'center'; g.fillText('→', x + 62, 190);
-        g.drawImage(DR.textures.glyph('sym:' + it.b).canvas, x + 78, 156, 48, 48); x += 138;
-      } else x += 14;
-    });
     if (this.subtitle) {
       g.textAlign = 'left'; g.fillStyle = '#e6dcd2'; g.font = 'italic 26px Georgia';
-      wrap(g, this.subtitle, 28, 245, W - 56, 30, 2);
+      wrap(g, this.subtitle, 28, 200, W - 56, 30, 3);
     }
     this.tex.needsUpdate = true;
   },

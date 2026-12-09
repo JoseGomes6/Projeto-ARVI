@@ -23,6 +23,7 @@
           case 'KeyE': case 'Space': e.preventDefault(); action(); break;
           case 'KeyF': DR.bus.emit('torch-toggle'); break;
           case 'KeyM': DR.bus.emit('mute-toggle'); break;
+          case 'KeyN': DR.bus.emit('book'); break;
           case 'KeyG': DR.bus.emit('hint'); break;
           case 'KeyQ': case 'KeyX': DR.bus.emit('cancel'); break;
           case 'KeyH': case 'F1': e.preventDefault(); DR.bus.emit('help'); break;
@@ -63,7 +64,7 @@
       scene.addEventListener('enter-vr', onXR);
       // Comandos Touch (Quest):
       //   gatilho = usar/marcar · grip = lanterna · A = dica (ou concluir marcação) · B = fechar/desfazer
-      //   X = menu 3D (ou concluir marcação) · Y = som · stick esq. = andar · stick dir. = rodar
+      //   X = menu 3D (ou concluir marcação) · Y = livro de notas · stick esq. = andar · stick dir. = rodar
       const hr = document.getElementById('handR'), hl = document.getElementById('handL');
       if (hr) {
         hr.addEventListener('abuttondown', () => DR.bus.emit(DR.state.phase === 'placing' ? 'help' : 'hint'));
@@ -71,7 +72,7 @@
       }
       if (hl) {
         hl.addEventListener('xbuttondown', () => DR.bus.emit('help'));
-        hl.addEventListener('ybuttondown', () => DR.bus.emit('mute-toggle'));
+        hl.addEventListener('ybuttondown', () => DR.bus.emit('book'));
       }
     },
   };
