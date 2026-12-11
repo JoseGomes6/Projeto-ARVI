@@ -37,7 +37,7 @@ a-scene { position: fixed; inset: 0; }
 .logo { margin: 0 0 18px; font: 400 clamp(38px, 7vw, 64px)/1.05 var(--serif); }
 .intro { color: var(--dim); line-height: 1.65; max-width: 56ch; margin: 0 0 28px; }
 
-.modes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 16px; }
+.modes { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin-bottom: 16px; }
 .card { text-align: left; background: none; border: 1px solid var(--line); color: var(--ink); padding: 12px 14px; cursor: pointer; font: inherit; }
 .card b { display: block; font-weight: 600; margin-bottom: 4px; }
 .card span { font-size: 13px; color: var(--dim); line-height: 1.45; }

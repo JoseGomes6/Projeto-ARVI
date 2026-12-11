@@ -28,6 +28,7 @@
   <script src="js/components/room-builder.js"></script>
   <script src="js/components/locomotion.js"></script>
   <script src="js/components/anchor-placer.js"></script>
+  <script src="js/components/plane-scanner.js"></script>
   <script src="js/components/vr-hud.js"></script>
   <script src="js/components/ui-button.js"></script>
   <script src="js/components/props.js"></script>
@@ -42,8 +43,8 @@
            vr-mode-ui="enabled: false"
            loading-screen="enabled: false"
            device-orientation-permission-ui="enabled: true"
-           webxr="optionalFeatures: local-floor, bounded-floor, hit-test, anchors, hand-tracking; overlayElement: #overlay"
-           dark-veil anchor-placer>
+           webxr="optionalFeatures: local-floor, bounded-floor, hit-test, plane-detection, anchors, hand-tracking; overlayElement: #overlay"
+           dark-veil anchor-placer plane-scanner>
     <!-- materiais reutilizáveis (A-Frame: mixins) -->
     <a-assets>
       <canvas id="book-canvas" width="640" height="800"></canvas>
@@ -183,21 +184,19 @@
           <button class="card selected" id="card-demo" data-mode="demo" role="radio" aria-checked="true">
             <b>No computador</b><span>Rato e teclado. A sala é gerada à medida.</span>
           </button>
-          <button class="card" id="card-xr" data-mode="xr" role="radio" aria-checked="false">
-            <b>AR / VR</b><span id="xr-status">A verificar WebXR…</span>
+          <button class="card" id="card-vr" data-mode="vr" role="radio" aria-checked="false">
+            <b>Realidade virtual</b><span id="vr-status">A verificar…</span>
+          </button>
+          <button class="card" id="card-mr" data-mode="mr" role="radio" aria-checked="false">
+            <b>Realidade mista</b><span id="mr-status">A verificar…</span>
           </button>
         </div>
 
         <div class="options">
-          <div class="opt" id="opt-xrkind" hidden>
-            <label>Sessão</label>
-            <label class="pill"><input type="radio" name="xrkind" value="ar" checked> AR</label>
-            <label class="pill"><input type="radio" name="xrkind" value="vr"> VR</label>
-          </div>
           <div class="opt" id="opt-space">
             <label>Espaço</label>
             <label class="pill"><input type="radio" name="space" value="auto" checked> <span id="lbl-auto">Aleatório</span></label>
-            <label class="pill"><input type="radio" name="space" value="manual"> Manual</label>
+            <label class="pill"><input type="radio" name="space" value="manual"> <span id="lbl-manual">Manual</span></label>
           </div>
           <div class="opt" id="opt-dims">
             <label>Medidas (m)</label>

@@ -56,12 +56,12 @@ AFRAME.registerComponent('vr-hud', {
     if (st.phase === 'placing') {
       const d = this.placing || { count: 0, min: 8, text: '' };
       g.fillStyle = '#e6dcd2'; g.font = '700 40px Arial'; g.textAlign = 'left';
-      g.fillText('Marcar o espaço  ' + d.count + ' / ' + d.min, 28, 62);
+      g.fillText(st.scanning ? 'A ler a sala  ' + d.count + ' superfícies' : 'Marcar o espaço  ' + d.count + ' / ' + d.min, 28, 62);
       g.fillStyle = '#9a958f'; g.font = '24px Arial';
       g.fillStyle = d.status && /aproximado/.test(d.status) ? '#d98a1a' : '#b3121a'; g.font = '600 24px Arial';
       wrap(g, d.status || 'Aponta o comando para paredes e mesas.', 28, 106, W - 56, 28, 2);
       g.fillStyle = '#9a958f'; g.font = '22px Arial';
-      wrap(g, 'Gatilho marca. B desfaz. A ou X concluem (pode ser com poucos pontos).', 28, 190, W - 56, 28, 2);
+      wrap(g, st.scanning ? 'Olha devagar para paredes, mesas e chão. A ou X concluem a leitura.' : 'Gatilho marca. B desfaz. A ou X concluem (pode ser com poucos pontos).', 28, 190, W - 56, 28, 2);
       this.tex.needsUpdate = true; return;
     }
     if (st.phase === 'ended') {

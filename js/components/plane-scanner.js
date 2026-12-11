@@ -1,0 +1,135 @@
+/* THE DARK ROOM — leitura da sala em realidade mista.
+ * Usa o WebXR Plane Detection: o Quest já mapeou a sala (Configuração do espaço) e entrega os planos
+ * detetados (chão, teto, paredes, mesas…) com pose, contorno e, quando sabe, uma etiqueta semântica.
+ * Estes planos são convertidos em âncoras {pos, normal, kind} espalhadas pelas superfícies reais;
+ * o Layout usa-as para pendurar números, símbolos e peças pela sala. */
+AFRAME.registerComponent('plane-scanner', {
+  init() {
+    this.active = false;
+    this.planes = new Map();
+    this.root = new THREE.Group();
+    this.el.object3D.add(this.root);
+    this.m4 = new THREE.Matrix4();
+    this._finish = () => this.done();
+  },
+
+  /* Devolve uma promessa com as âncoras. Resolve vazia se o dispositivo não suportar a deteção. */
+  start() {
+    this.planes.clear();
+    this.clearOutlines();
+    this.t0 = performance.now();
+    this.checked = false;
+    this.active = true;
+    this.lastCount = 0; this.lastChange = this.t0;
+    DR.state.scanning = true;
+    DR.ui.placing(0, 3, 'Olha devagar à tua volta: paredes, mesas e chão. Os contornos a vermelho são o que o Quest reconheceu. A ou X concluem.', 'A ler a sala…');
+    return new Promise((resolve) => { this.resolve = resolve; });
+  },
+
+  clearOutlines() {
+    while (this.root.children.length) { const c = this.root.children.pop(); c.geometry && c.geometry.dispose(); }
+  },
+
+  done(force) {
+    if (!this.active) return;
+    this.active = false;
+    DR.state.scanning = false;
+    const anchors = force ? [] : this.buildAnchors();
+    this.clearOutlines();
+    this.resolve(anchors);
+  },
+
+  tick() {
+    if (!this.active) return;
+    const sc = this.el.sceneEl, frame = sc.frame;
+    if (!frame) return;
+    const now = performance.now();
+    if (!this.checked) {
+      this.checked = true;
+      if (!frame.detectedPlanes) { this.done(true); return; }       // sem plane-detection neste browser
+    }
+    const ref = sc.renderer.xr.getReferenceSpace();
+    const seen = new Set();
+    frame.detectedPlanes.forEach((p) => {
+      const pose = frame.getPose(p.planeSpace, ref);
+      if (!pose) return;
+      seen.add(p);
+      let e = this.planes.get(p);
+      if (!e || e.changed !== p.lastChangedTime) {
+        if (e && e.line) { this.root.remove(e.line); e.line.geometry.dispose(); }
+        e = { plane: p, changed: p.lastChangedTime, label: (p.semanticLabel || '').toLowerCase(), orientation: p.orientation };
+        e.poly = Array.from(p.polygon || []).map((q) => ({ x: q.x, z: q.z }));
+        e.line = this.makeOutline(e.poly);
+        this.root.add(e.line);
+        this.planes.set(p, e);
+      }
+      e.matrix = new THREE.Matrix4().fromArray(pose.transform.matrix);
+      e.line.matrix.copy(e.matrix); e.line.matrixAutoUpdate = false; e.line.matrixWorldNeedsUpdate = true;
+    });
+    this.planes.forEach((e, p) => { if (!seen.has(p)) { this.root.remove(e.line); e.line.geometry.dispose(); this.planes.delete(p); } });
+
+    const n = this.planes.size;
+    if (n !== this.lastCount) { this.lastCount = n; this.lastChange = now; DR.ui.placing(n, 3, undefined, n ? 'A ler a sala… ' + n + ' superfícies reconhecidas.' : 'A ler a sala…'); }
+    const elapsed = now - this.t0;
+    if (n === 0 && elapsed > 12000) this.done(true);                  // nada detetado: cai para a marcação à mão
+    else if (n >= 3 && elapsed > 9000 && now - this.lastChange > 3500) this.done();   // estabilizou
+    else if (elapsed > 40000) this.done();
+  },
+
+  makeOutline(poly) {
+    const pts = poly.map((q) => new THREE.Vector3(q.x, 0, q.z));
+    const g = new THREE.BufferGeometry().setFromPoints(pts);
+    const l = new THREE.LineLoop(g, new THREE.LineBasicMaterial({ color: 0xb3121a, transparent: true, opacity: 0.9, depthTest: false }));
+    l.renderOrder = 998;
+    return l;
+  },
+
+  /* planos -> âncoras espalhadas dentro de cada contorno */
+  buildAnchors() {
+    const out = [];
+    const head = new THREE.Vector3(); this.el.sceneEl.camera.getWorldPosition(head);
+    const up = new THREE.Vector3(), pos = new THREE.Vector3();
+    this.planes.forEach((e) => {
+      if (!e.matrix || e.poly.length < 3) return;
+      const area = polyArea(e.poly);
+      if (area < 0.15 || e.label === 'window' || e.label === 'screen' || e.label === 'lamp') return;
+      up.set(e.matrix.elements[4], e.matrix.elements[5], e.matrix.elements[6]).normalize();   // eixo Y = normal do plano
+      const horizontal = Math.abs(up.y) > 0.7;
+      const c = new THREE.Vector3().setFromMatrixPosition(e.matrix);
+      let kind, max;
+      if (horizontal) {
+        if (e.label === 'ceiling' || c.y > 1.8) { kind = 'ceiling'; max = 2; up.set(0, -1, 0); }
+        else if (c.y < 0.25 || e.label === 'floor') { kind = 'floor'; max = 5; up.set(0, 1, 0); }
+        else { kind = c.y < 1.35 ? 'table' : 'object'; max = e.label === 'table' ? 8 : 4; up.set(0, 1, 0); }
+      } else {
+        kind = 'wall'; max = 10;
+        up.y = 0; up.normalize();
+        if (up.dot(pos.copy(head).sub(c)) < 0) up.negate();            // normal virada para o jogador
+      }
+      const count = Math.min(max, Math.max(1, Math.round(area * 2.2)));
+      const cx = e.poly.reduce((s, q) => s + q.x, 0) / e.poly.length, cz = e.poly.reduce((s, q) => s + q.z, 0) / e.poly.length;
+      let tries = 0, got = 0;
+      while (got < count && tries++ < count * 40) {
+        const b = bbox(e.poly);
+        const x = DR.util.rand(b.x0, b.x1), z = DR.util.rand(b.z0, b.z1);
+        const sx = cx + (x - cx) * 0.85, sz = cz + (z - cz) * 0.85;      // afasta das bordas
+        if (!inside(e.poly, sx, sz)) continue;
+        pos.set(sx, 0, sz).applyMatrix4(e.matrix);
+        if (kind === 'wall' && (pos.y < 0.4 || pos.y > 2.2)) continue;
+        out.push({ pos: pos.clone(), normal: up.clone(), kind });
+        got++;
+      }
+    });
+    return out;
+  },
+});
+
+function polyArea(p) { let a = 0; for (let i = 0; i < p.length; i++) { const q = p[(i + 1) % p.length]; a += p[i].x * q.z - q.x * p[i].z; } return Math.abs(a) / 2; }
+function bbox(p) { return { x0: Math.min(...p.map((q) => q.x)), x1: Math.max(...p.map((q) => q.x)), z0: Math.min(...p.map((q) => q.z)), z1: Math.max(...p.map((q) => q.z)) }; }
+function inside(p, x, z) {
+  let c = false;
+  for (let i = 0, j = p.length - 1; i < p.length; j = i++) {
+    if ((p[i].z > z) !== (p[j].z > z) && x < ((p[j].x - p[i].x) * (z - p[i].z)) / (p[j].z - p[i].z) + p[i].x) c = !c;
+  }
+  return c;
+}

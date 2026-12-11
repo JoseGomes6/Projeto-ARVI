@@ -4,7 +4,7 @@
   const scene = $('scene');
   const params = new URLSearchParams(location.search);
   DR.debugReveal = params.has('reveal');             // ?reveal => todas as pistas visíveis (debug)
-  const sel = { mode: 'demo', xrKind: 'ar', space: 'auto' };
+  const sel = { mode: 'demo', space: 'auto' };      // mode: demo | vr | mr
   const xr = { ar: false, vr: false };
 
   /* ---------------- menu ---------------- */
@@ -13,21 +13,21 @@
       const on = c.dataset.mode === sel.mode;
       c.classList.toggle('selected', on); c.setAttribute('aria-checked', on);
     });
-    const isXR = sel.mode === 'xr';
-    $('opt-xrkind').hidden = !(isXR && xr.ar && xr.vr);
-    $('lbl-auto').textContent = isXR ? 'Automático (AR hit-test)' : 'Aleatório';
-    $('opt-dims').hidden = isXR && sel.space === 'auto';
+    const mr = sel.mode === 'mr';
+    $('lbl-auto').textContent = mr ? 'Ler a sala' : 'Aleatório';
+    $('lbl-manual').textContent = mr ? 'Marcar à mão' : 'Manual';
+    $('opt-dims').hidden = mr;
     $('dim-random').parentElement.hidden = sel.space === 'manual';
     const hint = $('start-hint');
     hint.classList.remove('warn');
-    if (isXR && !xr.ar && !xr.vr) {
-      hint.textContent = 'WebXR não está disponível neste dispositivo. Usa o modo no computador.';
-      hint.classList.add('warn');
-    } else if (isXR) {
-      const kind = xr.ar && (!xr.vr || sel.xrKind === 'ar') ? 'ar' : 'vr';
-      hint.textContent = kind === 'ar'
-        ? 'Em AR marcas as paredes e mesas da sala real, que fica às escuras à tua volta.'
-        : 'Em VR a sala é virtual. O comando direito é a lanterna.';
+    if (sel.mode === 'vr' && !xr.vr) { hint.textContent = 'Realidade virtual indisponível neste dispositivo. Usa o modo no computador.'; hint.classList.add('warn'); }
+    else if (mr && !xr.ar) { hint.textContent = 'Realidade mista indisponível neste dispositivo (precisa do Quest e de HTTPS).'; hint.classList.add('warn'); }
+    else if (mr) {
+      hint.textContent = sel.space === 'auto'
+        ? 'Vais olhar à volta enquanto o Quest reconhece paredes, mesas e chão. Os números e símbolos aparecem espalhados pela tua sala.'
+        : 'Marcas à mão, com o comando, as paredes e mesas onde queres as pistas.';
+    } else if (sel.mode === 'vr') {
+      hint.textContent = 'Uma sala virtual aleatória, com números e símbolos escondidos. O comando direito é a lanterna.';
     } else {
       hint.textContent = sel.space === 'manual'
         ? 'Define as dimensões da sala e marca onde queres as pistas.'
@@ -36,27 +36,21 @@
   }
 
   async function probeXR() {
-    const status = $('xr-status');
     try {
       if (navigator.xr) {
         xr.ar = await navigator.xr.isSessionSupported('immersive-ar').catch(() => false);
         xr.vr = await navigator.xr.isSessionSupported('immersive-vr').catch(() => false);
       }
     } catch (e) { /* sem WebXR */ }
-    if (xr.ar || xr.vr) {
-      status.textContent = 'Disponível: ' + [xr.ar && 'AR', xr.vr && 'VR'].filter(Boolean).join(' e ') + '. A sala adapta-se ao espaço real ou às medidas que definires.';
-      sel.xrKind = xr.ar ? 'ar' : 'vr';
-      document.querySelector(`input[name=xrkind][value=${sel.xrKind}]`).checked = true;
-    } else {
-      status.textContent = 'Sem WebXR neste dispositivo (precisa de HTTPS e de um Quest ou Chrome no Android).';
-    }
+    $('vr-status').textContent = xr.vr ? 'Sala virtual aleatória, só com os óculos.' : 'Indisponível neste dispositivo.';
+    $('mr-status').textContent = xr.ar ? 'Lê a tua sala real e espalha as pistas por ela.' : 'Indisponível neste dispositivo.';
+    if (xr.ar && !xr.vr) { /* nada a fazer: Quest anuncia ambos */ }
     refreshMenu();
   }
 
   function setupMenu() {
     document.querySelectorAll('.card').forEach((c) => c.addEventListener('click', () => { sel.mode = c.dataset.mode; refreshMenu(); }));
     document.querySelectorAll('input[name=space]').forEach((r) => r.addEventListener('change', () => { sel.space = r.value; refreshMenu(); }));
-    document.querySelectorAll('input[name=xrkind]').forEach((r) => r.addEventListener('change', () => { sel.xrKind = r.value; refreshMenu(); }));
     $('btn-start').addEventListener('click', startGame);
     $('btn-restart').addEventListener('click', () => location.reload());
     refreshMenu();
@@ -108,8 +102,8 @@
     const builder = $('room').components['room-builder'];
 
     let kind = null;
-    if (sel.mode === 'xr') {
-      kind = xr.ar && (!xr.vr || sel.xrKind === 'ar') ? 'ar' : xr.vr ? 'vr' : null;
+    if (sel.mode === 'vr' || sel.mode === 'mr') {
+      kind = sel.mode === 'mr' ? (xr.ar ? 'ar' : null) : (xr.vr ? 'vr' : null);
       if (!kind) { DR.ui.toast('WebXR indisponível. A iniciar no modo normal.', 3500); }
       else {
         try {
@@ -129,9 +123,22 @@
 
     let layout;
     if (kind === 'ar' && sel.space === 'auto') {
-      // espaço físico: âncoras marcadas com hit-test -> sala adaptada
+      // realidade mista: lê os planos reais (chão, paredes, mesas); se falhar, o jogador marca à mão
       builder.clear();
-      const anchors = await placingPhase({ virtual: false }, headset);
+      let anchors = [];
+      if (headset) {
+        DR.state.phase = 'placing'; DR.ui.hide('menu'); DR.ui.show('placing');
+        const scanner = scene.components['plane-scanner'];
+        const onEnd = () => scanner.done();
+        DR.bus.on('help', onEnd);
+        anchors = await scanner.start();
+        DR.bus.off('help', onEnd);
+        DR.ui.hide('placing');
+        if (anchors.length < 4) {
+          DR.ui.toast('Não consegui ler a sala. Marca à mão as paredes e mesas.', 4000);
+          anchors = anchors.concat(await placingPhase({ virtual: false }, headset));
+        }
+      } else anchors = await placingPhase({ virtual: false }, headset);
       layout = DR.layout.generate({ anchors, dims: st.dims, randomize: true });
     } else {
       layout = DR.layout.generate({ dims: st.dims, randomize });

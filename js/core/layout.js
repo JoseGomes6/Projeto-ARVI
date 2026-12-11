@@ -24,6 +24,7 @@
     let kind = 'wall';
     if (n.y > 0.7) kind = y < 0.45 ? 'floor' : y < 1.35 ? 'table' : 'object';
     else if (n.y < -0.7) kind = 'ceiling';
+    if (a.kind) kind = a.kind;
     return surface(kind, a.pos.clone(), n.clone().normalize(), { real: true });
   }
 
