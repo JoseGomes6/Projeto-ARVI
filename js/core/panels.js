@@ -65,16 +65,15 @@
 
     /* ---------------- menu 3D (headset): os botões do ecrã 2D ---------------- */
     menu() {
-      const root = openRoot(0.62, 0.7, 'Menu', null);
+      const root = openRoot(0.62, 0.6, 'Menu', null);
       const items = [
-        ['Dica', 'Pedir uma dica', () => { DR.panels.close(); setTimeout(() => DR.bus.emit('hint'), 60); }],
         [DR.audio.isMuted() ? 'Som: desligado' : 'Som: ligado', 'Ligar ou desligar o som', (b) => { DR.audio.toggleMute(); set(b, 'label', DR.audio.isMuted() ? 'Som: desligado' : 'Som: ligado'); }],
-        ['Livro de notas', 'Abrir o livro de notas', () => { DR.panels.close(); setTimeout(() => DR.bus.emit('book'), 60); }],
+        ['Mostrar pistas', 'Só para testar: mostra onde estão as pistas', () => { DR.panels.close(); setTimeout(() => DR.bus.emit('reveal'), 60); }],
         ['Controlos', 'Ver os botões do comando', () => DR.panels.controls()],
         ['Continuar', 'Fechar o menu', () => DR.panels.close()],
       ];
       items.forEach((it, i) => {
-        const b = button(root, 0, 0.19 - i * 0.12, 0.5, 0.095, { label: it[0], size: 0.42 }, it[1], () => it[2](b));
+        const b = button(root, 0, 0.13 - i * 0.12, 0.5, 0.095, { label: it[0], size: 0.42 }, it[1], () => it[2](b));
       });
     },
 
@@ -86,7 +85,7 @@
         'A: pedir uma dica',
         'B: fechar o painel / desfazer',
         'X: abrir este menu',
-        'Y: abrir o livro de notas',
+        'Apontar a lanterna ao livro: abre-o',
         'Stick esquerdo: andar',
         'Stick direito: rodar (VR)',
       ].join('\n'));

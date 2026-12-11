@@ -7,6 +7,7 @@ AFRAME.registerComponent('plane-scanner', {
   init() {
     this.active = false;
     this.planes = new Map();
+    this.meshes = new Map();
     this.root = new THREE.Group();
     this.el.object3D.add(this.root);
     this.m4 = new THREE.Matrix4();
@@ -15,7 +16,7 @@ AFRAME.registerComponent('plane-scanner', {
 
   /* Devolve uma promessa com as âncoras. Resolve vazia se o dispositivo não suportar a deteção. */
   start() {
-    this.planes.clear();
+    this.planes.clear(); this.meshes.clear();
     this.clearOutlines();
     this.t0 = performance.now();
     this.checked = false;
@@ -34,8 +35,13 @@ AFRAME.registerComponent('plane-scanner', {
     if (!this.active) return;
     this.active = false;
     DR.state.scanning = false;
-    const anchors = force ? [] : this.buildAnchors();
-    if (!force) this.buildOcclusion();
+    let anchors = [];
+    if (!force) {
+      const doors = this.buildAnchors().filter((a) => a.kind === 'door');
+      const meshA = this.meshes.size ? this.meshAnchors() : [];
+      if (meshA.length >= 10) { anchors = meshA.concat(doors); this.buildMeshOcclusion(); }
+      else { anchors = this.buildAnchors(); this.buildOcclusion(); }
+    }
     this.clearOutlines();
     this.resolve(anchors);
   },
@@ -47,11 +53,11 @@ AFRAME.registerComponent('plane-scanner', {
     const now = performance.now();
     if (!this.checked) {
       this.checked = true;
-      if (!frame.detectedPlanes) { this.done(true); return; }       // sem plane-detection neste browser
+      if (!frame.detectedPlanes && !frame.detectedMeshes) { this.done(true); return; }   // sem deteção neste browser
     }
     const ref = sc.renderer.xr.getReferenceSpace();
     const seen = new Set();
-    frame.detectedPlanes.forEach((p) => {
+    (frame.detectedPlanes || []).forEach((p) => {
       const pose = frame.getPose(p.planeSpace, ref);
       if (!pose) return;
       seen.add(p);
@@ -69,8 +75,9 @@ AFRAME.registerComponent('plane-scanner', {
     });
     this.planes.forEach((e, p) => { if (!seen.has(p)) { this.root.remove(e.line); e.line.geometry.dispose(); this.planes.delete(p); } });
 
-    const n = this.planes.size;
-    if (n !== this.lastCount) { this.lastCount = n; this.lastChange = now; DR.ui.placing(n, 3, undefined, n ? 'A ler a sala… ' + n + ' superfícies reconhecidas.' : 'A ler a sala…'); }
+    this.readMeshes(frame, ref);
+    const n = this.planes.size + this.meshes.size;
+    if (n !== this.lastCount) { this.lastCount = n; this.lastChange = now; DR.ui.placing(n, 3, undefined, n ? 'A ler a sala… ' + this.planes.size + ' planos, ' + this.meshes.size + ' malhas.' : 'A ler a sala…'); }
     const elapsed = now - this.t0;
     if (n === 0 && elapsed > 12000) this.done(true);                  // nada detetado: cai para a marcação à mão
     else if (n >= 3 && elapsed > 9000 && now - this.lastChange > 3500) this.done();   // estabilizou
@@ -85,7 +92,7 @@ AFRAME.registerComponent('plane-scanner', {
     const head = new THREE.Vector3(); this.el.sceneEl.camera.getWorldPosition(head);
     const mat = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: true, side: THREE.DoubleSide });
     this.planes.forEach((e) => {
-      if (!e.matrix || e.poly.length < 3 || /window|screen|lamp|door/.test(e.label)) return;
+      if (!e.matrix || e.poly.length < 3 || /screen|lamp/.test(e.label)) return;
       const pts = e.poly.map((q) => new THREE.Vector2(q.x, q.z));
       const tris = THREE.ShapeUtils.triangulateShape(pts, []);
       if (!tris.length) return;
@@ -104,6 +111,102 @@ AFRAME.registerComponent('plane-scanner', {
       m.frustumCulled = false;
       world.add(m);
       m.updateMatrixWorld(true);
+      sys.solids.push(m);
+    });
+  },
+
+  /* Malha 3D da sala (mesh-detection): geometria real de paredes, chão e móveis, incluindo objetos sem plano. */
+  readMeshes(frame, ref) {
+    if (!frame.detectedMeshes || DR.state.useMesh === false) return;
+    const seen = new Set();
+    frame.detectedMeshes.forEach((m) => {
+      const pose = frame.getPose(m.meshSpace, ref);
+      if (!pose) return;
+      seen.add(m);
+      let e = this.meshes.get(m);
+      if (!e || e.changed !== m.lastChangedTime) {
+        if (e && e.obj) { this.root.remove(e.obj); e.obj.geometry.dispose(); }
+        e = { changed: m.lastChangedTime, label: (m.semanticLabel || '').toLowerCase().replace(/[_-]/g, ' '), verts: Float32Array.from(m.vertices), idx: Uint32Array.from(m.indices) };
+        const g = new THREE.BufferGeometry();
+        g.setAttribute('position', new THREE.BufferAttribute(e.verts, 3));
+        g.setIndex(new THREE.BufferAttribute(e.idx, 1));
+        e.obj = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0xb3121a, wireframe: true, transparent: true, opacity: 0.35, depthTest: false }));
+        e.obj.renderOrder = 998; e.obj.frustumCulled = false; e.obj.matrixAutoUpdate = false;
+        this.root.add(e.obj);
+        this.meshes.set(m, e);
+      }
+      e.matrix = new THREE.Matrix4().fromArray(pose.transform.matrix);
+      e.obj.matrix.copy(e.matrix); e.obj.matrixWorldNeedsUpdate = true;
+    });
+    this.meshes.forEach((e, m) => { if (!seen.has(m)) { this.root.remove(e.obj); e.obj.geometry.dispose(); this.meshes.delete(m); } });
+  },
+
+  meshTriangles() {
+    const head = new THREE.Vector3(); this.el.sceneEl.camera.getWorldPosition(head);
+    const tris = [], a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), n = new THREE.Vector3(), ab = new THREE.Vector3();
+    this.meshes.forEach((e) => {
+      if (!e.matrix || /screen|lamp|window/.test(e.label)) return;
+      for (let i = 0; i + 2 < e.idx.length; i += 3) {
+        a.fromArray(e.verts, e.idx[i] * 3).applyMatrix4(e.matrix);
+        b.fromArray(e.verts, e.idx[i + 1] * 3).applyMatrix4(e.matrix);
+        c.fromArray(e.verts, e.idx[i + 2] * 3).applyMatrix4(e.matrix);
+        n.copy(b).sub(a); ab.copy(c).sub(a); n.cross(ab);
+        const area = n.length() / 2;
+        if (area < 0.002) continue;
+        n.normalize();
+        tris.push({ a: a.clone(), b: b.clone(), c: c.clone(), n: n.clone(), area, label: e.label });
+      }
+    });
+    // o sentido dos triângulos pode vir invertido: no chão (junto ao 0) a normal tem de apontar para cima
+    let up = 0, down = 0;
+    tris.forEach((t) => { if (Math.abs(t.n.y) > 0.9 && t.a.y < 0.2) { if (t.n.y > 0) up++; else down++; } });
+    if (down > up) tris.forEach((t) => t.n.negate());
+    tris.head = head;
+    return tris;
+  },
+
+  meshAnchors() {
+    const tris = this.meshTriangles(), head = tris.head, out = [];
+    if (tris.length < 40) return out;
+    const buckets = { wall: [], floor: [], table: [], object: [], ceiling: [] };
+    const cen = new THREE.Vector3();
+    tris.forEach((t) => {
+      cen.copy(t.a).add(t.b).add(t.c).multiplyScalar(1 / 3);
+      t.cy = cen.y; t.c3 = cen.clone();
+      let k = null;
+      if (Math.abs(t.n.y) < 0.3) { if (cen.y > 0.4 && cen.y < 2.2 && t.n.dot(cen.clone().sub(head).setY(0).normalize()) < 0) k = 'wall'; }
+      else if (t.n.y > 0.85) k = cen.y < 0.25 ? 'floor' : cen.y < 1.35 ? 'table' : null;
+      else if (t.n.y < -0.85 && cen.y > 1.8) k = 'ceiling';
+      if (k) buckets[k].push(t);
+    });
+    const want = { wall: 22, floor: 8, table: 12, ceiling: 2, object: 0 }, gap = { wall: 0.6, floor: 0.9, table: 0.35, ceiling: 1.5, object: 1 };
+    Object.keys(want).forEach((k) => {
+      const list = buckets[k]; if (!list.length) return;
+      const total = list.reduce((s, t) => s + t.area, 0), got = [];
+      for (let tries = 0; got.length < want[k] && tries < want[k] * 60; tries++) {
+        let r = Math.random() * total, t = list[0];
+        for (const x of list) { r -= x.area; if (r <= 0) { t = x; break; } }
+        let u = Math.random(), v = Math.random(); if (u + v > 1) { u = 1 - u; v = 1 - v; }
+        const p = t.a.clone().addScaledVector(t.b.clone().sub(t.a), u).addScaledVector(t.c.clone().sub(t.a), v);
+        if (got.some((q) => q.distanceTo(p) < gap[k])) continue;
+        got.push(p);
+        out.push({ pos: p, normal: t.n.clone(), kind: k });
+      }
+    });
+    return out;
+  },
+
+  /* Máscara de profundidade a partir da malha real (esconde pistas atrás de qualquer objeto mapeado). */
+  buildMeshOcclusion() {
+    const world = document.getElementById('world').object3D;
+    const sys = this.el.sceneEl.systems['dr-interaction'];
+    const mat = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 4 });
+    this.meshes.forEach((e) => {
+      if (!e.matrix || /screen|lamp/.test(e.label)) return;
+      const m = new THREE.Mesh(e.obj.geometry.clone(), mat);
+      m.matrixAutoUpdate = false; m.matrix.copy(e.matrix);
+      m.renderOrder = -10; m.frustumCulled = false;
+      world.add(m); m.updateMatrixWorld(true);
       sys.solids.push(m);
     });
   },
@@ -140,14 +243,14 @@ AFRAME.registerComponent('plane-scanner', {
       let kind, max;
       if (horizontal) {
         if (/ceiling/.test(e.label) || c.y > 1.8) { kind = 'ceiling'; max = 2; up.set(0, -1, 0); }
-        else if (c.y < 0.25 || /floor/.test(e.label)) { kind = 'floor'; max = 5; up.set(0, 1, 0); }
+        else if (c.y < 0.25 || /floor/.test(e.label)) { kind = 'floor'; max = 8; up.set(0, 1, 0); }
         else { kind = c.y < 1.35 ? 'table' : 'object'; max = /table|desk/.test(e.label) ? 8 : 4; up.set(0, 1, 0); }
       } else {
-        kind = 'wall'; max = 10;
+        kind = 'wall'; max = 16;
         up.y = 0; up.normalize();
         if (up.dot(pos.copy(head).sub(c)) < 0) up.negate();            // normal virada para o jogador
       }
-      const count = Math.min(max, Math.max(1, Math.round(area * 2.2)));
+      const count = Math.min(max, Math.max(1, Math.round(area * 3)));
       const cx = e.poly.reduce((s, q) => s + q.x, 0) / e.poly.length, cz = e.poly.reduce((s, q) => s + q.z, 0) / e.poly.length;
       let tries = 0, got = 0;
       while (got < count && tries++ < count * 40) {

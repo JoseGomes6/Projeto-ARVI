@@ -10,11 +10,11 @@
     init() {
       document.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => $(b.dataset.close).classList.add('hidden')));
       $('btn-help').addEventListener('click', () => this.toggleModal('modal-help'));
-      $('btn-hint').addEventListener('click', () => DR.bus.emit('hint'));
       const snd = () => { $('btn-sound').textContent = DR.audio.isMuted() ? 'Mudo' : 'Som'; };
       $('btn-sound').addEventListener('click', () => { DR.audio.toggleMute(); snd(); });
       DR.bus.on('mute-toggle', () => { DR.audio.toggleMute(); snd(); this.toast(DR.audio.isMuted() ? 'Som desligado' : 'Som ligado', 1200); });
-      $('btn-book').addEventListener('click', () => DR.bus.emit('book'));
+      $('btn-reveal').addEventListener('click', () => DR.bus.emit('reveal'));
+      DR.bus.on('reveal', () => DR.debug.toggle());
       // evita que toques na UI sejam interpretados como "select" XR
       document.querySelectorAll('.ui, .ui *, button').forEach((el) => el.addEventListener('beforexrselect', (e) => e.preventDefault()));
       // grão de filme animado

@@ -200,7 +200,7 @@
       // a porta existe desde o início (fechada, só visível quando iluminada)
       door = DR.props.door(l.door);
       DR.ui.say(S.intro);
-      if (DR.ui.isHeadset()) DR.ui.say('Gatilho usa. Grip liga a lanterna. A dá uma dica. X abre o menu. Y abre o livro de notas.', { journal: false });
+      if (DR.ui.isHeadset()) DR.ui.say('Gatilho usa. Grip liga a lanterna. A dá uma dica. X abre o menu. Aponta a lanterna ao livro na tua mão esquerda para o abrir.', { journal: false });
       this.start(1);
     },
 

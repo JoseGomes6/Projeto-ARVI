@@ -53,6 +53,23 @@ AFRAME.registerComponent('book-hand', {
     }
   },
 
+  /** Em VR/AR: apontar a lanterna ao livro abre-o; apontar para outro lado fecha-o. Sem botões. */
+  tick(t, dtMs) {
+    if (!this.vr || DR.state.phase !== 'playing' || DR.state.modal) return;
+    const beam = this.el.sceneEl.systems.torch.beam;
+    if (!this.bp) { this.bp = new THREE.Vector3(); this.tv = new THREE.Vector3(); this.aimT = 0; this.awayT = 0; }
+    this.el.object3D.getWorldPosition(this.bp);
+    this.tv.copy(this.bp).sub(beam.origin);
+    const dist = this.tv.length();
+    const cos = dist > 0.01 ? this.tv.divideScalar(dist).dot(beam.dir) : 1;
+    const ang = Math.acos(THREE.MathUtils.clamp(cos, -1, 1));
+    const dt = Math.min(dtMs, 100) / 1000;
+    const onBook = dist < 1.1 && ang < (this.open ? 0.5 : 0.22);       // ≈ 12° para abrir, ≈ 29° para o manter aberto
+    if (onBook) { this.aimT += dt; this.awayT = 0; } else { this.awayT += dt; this.aimT = 0; }
+    if (!this.open && this.aimT > 0.45) this.toggle();
+    else if (this.open && this.awayT > 1.0) this.toggle();
+  },
+
   /** Poses (posição, rotação, escala) conforme está na cabeça ou no comando. */
   poses() {
     return this.vr

@@ -4,6 +4,33 @@
   const scene = $('scene');
   const params = new URLSearchParams(location.search);
   DR.debugReveal = params.has('reveal');             // ?reveal => todas as pistas visíveis (debug)
+  /* Modo de teste: mostra todas as pistas e põe uma baliza vermelha em cada uma (visível através de tudo). */
+  DR.debug = {
+    group: null,
+    toggle() {
+      DR.debugReveal = !DR.debugReveal;
+      const world = document.getElementById('world').object3D;
+      if (this.group) { world.remove(this.group); this.group = null; }
+      if (DR.debugReveal) {
+        this.group = new THREE.Group();
+        const mat = new THREE.MeshBasicMaterial({ color: 0xff2a2a, depthTest: false, transparent: true, opacity: 0.9 });
+        const p = new THREE.Vector3();
+        let n = 0;
+        document.querySelectorAll('#world > a-entity').forEach((el) => {
+          if (!el.clueInfo) return;
+          el.object3D.getWorldPosition(p);
+          const b = new THREE.Mesh(new THREE.SphereGeometry(0.04, 12, 10), mat);
+          b.position.copy(p); b.renderOrder = 9998;
+          const line = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.5, 6), mat);
+          line.position.set(p.x, p.y + 0.27, p.z); line.renderOrder = 9998;
+          this.group.add(b, line); n++;
+        });
+        world.add(this.group);
+        DR.ui.toast('Modo de teste: ' + n + ' pistas visíveis (baliza vermelha). Carrega outra vez para esconder.', 3500);
+      } else DR.ui.toast('Modo de teste desligado.', 1500);
+    },
+  };
+
   const sel = { mode: 'demo', space: 'auto' };      // mode: demo | vr | mr
   const xr = { ar: false, vr: false };
 
@@ -18,6 +45,7 @@
     $('lbl-manual').textContent = mr ? 'Marcar à mão' : 'Manual';
     $('opt-dims').hidden = mr;
     $('dim-random').parentElement.hidden = sel.space === 'manual';
+    $('opt-mesh').hidden = !(mr && sel.space === 'auto');
     const hint = $('start-hint');
     hint.classList.remove('warn');
     if (sel.mode === 'vr' && !xr.vr) { hint.textContent = 'Realidade virtual indisponível neste dispositivo. Usa o modo no computador.'; hint.classList.add('warn'); }
@@ -65,12 +93,12 @@
       DR.ui.hide('menu'); DR.ui.show('placing');
       if (DR.state.xrKind !== 'vr') DR.ui.show('crosshair');
       placer.start(opts).then((mode) => {
-        const txt = mode === 'hittest'
+        const txt = opts.text ? opts.text : mode === 'hittest'
           ? 'Aponta para paredes, mesas e chão e toca (ou prime o gatilho) para marcar. Marca pelo menos 8 pontos, bem espalhados.'
           : opts.virtual
             ? 'Aponta para paredes, mesas e chão e marca com E ou clique. Podes concluir quando quiseres; o resto é gerado.'
             : 'Sem hit-test, a marcação usa o ponto para onde olhas. Marca paredes e mesas à tua volta e conclui quando quiseres.';
-        DR.ui.placing(0, 8, txt + (headset ? ' Para concluir, botão A ou X.' : ' Para concluir, o botão ou a tecla H.'));
+        DR.ui.placing(0, opts.min || 8, opts.single ? txt : txt + (headset ? ' Para concluir, botão A ou X.' : ' Para concluir, o botão ou a tecla H.'));
       });
       const finish = () => {
         cleanup();
@@ -79,7 +107,7 @@
       };
       const onHelp = () => finish();
       const onEnter = (e) => { if (e.key === 'enter') finish(); };
-      const auto = setInterval(() => { if (headset && placer.anchors.length >= 12) finish(); }, 500);
+      const auto = setInterval(() => { if (headset && placer.anchors.length >= (opts.single ? 1 : 20)) finish(); }, 500);
       const cleanup = () => { clearInterval(auto); DR.bus.off('help', onHelp); DR.bus.off('key', onEnter); $('btn-finish').onclick = null; $('btn-undo').onclick = null; };
       $('btn-finish').onclick = finish;
       $('btn-undo').onclick = () => placer.undo();
@@ -93,6 +121,7 @@
   async function startGame() {
     DR.audio.unlock();                       // tem de ser síncrono (gesto do utilizador)
     const st = DR.state;
+    st.useMesh = $('use-mesh').checked;
     st.mode = sel.mode; st.space = sel.space;
     st.dims = {
       w: parseFloat($('dim-w').value) || 5.5, d: parseFloat($('dim-d').value) || 5, h: parseFloat($('dim-h').value) || 2.7,
@@ -123,23 +152,33 @@
 
     let layout;
     if (kind === 'ar' && sel.space === 'auto') {
-      // realidade mista: lê os planos reais (chão, paredes, mesas); se falhar, o jogador marca à mão
+      // realidade mista: 1) lê os planos reais (dão referência e oclusão); 2) o jogador anda pela sala e
+      // marca os pontos; 3) marca a porta. Os pontos marcados mandam; o que foi lido só completa.
       builder.clear();
-      let anchors = [];
+      let scanned = [];
       if (headset) {
         DR.state.phase = 'placing'; DR.ui.hide('menu'); DR.ui.show('placing');
         const scanner = scene.components['plane-scanner'];
         const onEnd = () => scanner.done();
         DR.bus.on('help', onEnd);
-        anchors = await scanner.start();
+        scanned = await scanner.start();
         DR.bus.off('help', onEnd);
         DR.ui.hide('placing');
-        if (anchors.length < 4) {
-          DR.ui.toast('Não consegui ler a sala. Marca à mão as paredes e mesas.', 4000);
-          anchors = anchors.concat(await placingPhase({ virtual: false }, headset));
+      }
+      const marked = await placingPhase({ virtual: false, min: 8,
+        text: 'Anda pela sala e marca com o gatilho paredes, mesas e chão, bem espalhados (mínimo 8 pontos). A ou X concluem.' }, headset);
+      let anchors = marked.length >= 6 ? marked.concat(scanned.filter((a) => a.kind === 'door')) : marked.concat(scanned);
+      if (!anchors.some((a) => a.kind === 'door')) {
+        // aponta para a porta verdadeira
+        const d = await placingPhase({ virtual: false, single: true, min: 1,
+          text: 'Aponta o comando para a porta da sala e carrega no gatilho para a marcar.' }, headset);
+        if (d.length) {
+          const a = d[0]; const n = new THREE.Vector3(a.normal.x, 0, a.normal.z);
+          if (n.lengthSq() < 0.01) n.set(0, 0, 1);
+          anchors.push({ pos: new THREE.Vector3(a.pos.x, Math.min(a.pos.y, 1.0), a.pos.z), normal: n.normalize(), kind: 'door' });
         }
-      } else anchors = await placingPhase({ virtual: false }, headset);
-      layout = DR.layout.generate({ anchors, dims: st.dims, randomize: true });
+      }
+      layout = DR.layout.generate({ anchors, dims: st.dims, randomize: true, noFill: true });
     } else {
       layout = DR.layout.generate({ dims: st.dims, randomize });
       builder.build(layout, { visible: kind !== 'ar' });

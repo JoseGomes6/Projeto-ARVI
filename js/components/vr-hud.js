@@ -2,26 +2,55 @@
  * Painel preso à cabeça, discreto, com nível, objetivo, pistas, caderno e legenda atual. */
 AFRAME.registerComponent('vr-hud', {
   init() {
-    this.canvas = DR.textures.canvas(1024, 300);
-    this.tex = DR.textures.texFrom(this.canvas);
-    const mat = new THREE.MeshBasicMaterial({ map: this.tex, transparent: true, depthTest: false, depthWrite: false, toneMapped: false, opacity: 0.92 });
-    this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(0.74, 0.74 * 300 / 1024), mat);
-    this.mesh.renderOrder = 10000;
-    this.mesh.position.set(0, -0.3, -0.85);
-    this.el.setObject3D('mesh', this.mesh);
-    this.mesh.visible = false;
-    // aviso do que estás a apontar ("Gatilho · Rodar o cubo 2")
-    this.pc = DR.textures.canvas(640, 72);
-    this.ptex = DR.textures.texFrom(this.pc);
-    this.pm = new THREE.Mesh(new THREE.PlaneGeometry(0.32, 0.036), new THREE.MeshBasicMaterial({ map: this.ptex, transparent: true, depthTest: false, depthWrite: false, toneMapped: false }));
-    this.pm.renderOrder = 10001; this.pm.position.set(0, -0.06, -0.8); this.pm.visible = false;
-    this.el.object3D.add(this.pm);
+    const mk = (w, h, cw, ch, order) => {
+      const canvas = DR.textures.canvas(cw, ch), tex = DR.textures.texFrom(canvas);
+      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false, toneMapped: false }));
+      mesh.renderOrder = order; mesh.visible = false;
+      return { canvas, tex, mesh };
+    };
+    // Nada fica preso à cabeça:
+    //  - "float": instruções e fim de jogo; flutua no espaço e só se reposiciona devagar quando olhas para longe
+    //  - "wrist": estado das pistas, no pulso esquerdo; vê-se quando olhas para a mão
+    //  - "sub": legendas da narrativa, num ponto do espaço à tua frente
+    //  - "pc": nome da ação, por cima do objeto que apontas
+    this.float = mk(0.8, 0.8 * 300 / 1024, 1024, 300, 10000);
+    this.wrist = mk(0.34, 0.34 * 300 / 1024, 1024, 300, 10000);
+    this.sub = mk(0.8, 0.8 * 170 / 1024, 1024, 170, 10002);
+    this.pcn = mk(0.34, 0.038, 640, 72, 10001);
+    this.canvas = this.float.canvas; this.tex = this.float.tex; this.mesh = this.float.mesh;
+    this.pc = this.pcn.canvas; this.ptex = this.pcn.tex; this.pm = this.pcn.mesh;
+    const root = this.el.sceneEl.object3D;
+    root.add(this.float.mesh, this.sub.mesh, this.pcn.mesh);
+    this.wrist.mesh.position.set(0, 0.17, 0.0); this.wrist.mesh.rotation.x = -0.9;
+    this.hand = document.getElementById('handL');
+    this.hand.object3D.add(this.wrist.mesh);
     this.label = null; this.placing = null;
+    this.subtitle = ''; this.subUntil = 0; this.snapSub = false; this.snapFloat = true;
+    this.fade = 0;
+    this.v = new THREE.Vector3(); this.w = new THREE.Vector3(); this.h = new THREE.Vector3(); this.f = new THREE.Vector3();
     DR.bus.on('hover', (l) => { this.label = l; this.drawPrompt(); });
     DR.bus.on('placing-changed', (d) => { this.placing = d; this.draw(); });
-    this.subtitle = ''; this.subUntil = 0;
     DR.bus.on('hud-changed', () => this.draw());
-    DR.bus.on('subtitle', (t) => { this.subtitle = t; this.subUntil = performance.now() + Math.max(4500, t.length * 70); this.draw(); });
+    DR.bus.on('subtitle', (t) => { this.subtitle = t; this.subUntil = performance.now() + Math.max(4500, t.length * 70); this.snapSub = true; this.draw(); });
+  },
+
+  /** Põe o painel à frente da cabeça (na direção para onde olhas, na horizontal). */
+  place(mesh, dist, dy, lerp) {
+    const cam = this.el.sceneEl.camera;
+    cam.getWorldPosition(this.h); cam.getWorldDirection(this.f); this.f.y = 0;
+    if (this.f.lengthSq() < 0.01) this.f.set(0, 0, -1);
+    this.f.normalize();
+    this.v.copy(this.h).addScaledVector(this.f, dist); this.v.y = this.h.y + dy;
+    if (lerp >= 1) mesh.position.copy(this.v); else mesh.position.lerp(this.v, lerp);
+    mesh.lookAt(this.h);
+  },
+
+  /** Só se move se o painel já está fora do campo de visão (≈40°) */
+  follow(mesh, dist, dy) {
+    const cam = this.el.sceneEl.camera;
+    cam.getWorldPosition(this.h); cam.getWorldDirection(this.f);
+    this.w.copy(mesh.position).sub(this.h).normalize();
+    if (this.f.dot(this.w) < 0.77) this.place(mesh, dist, dy, 0.06); else mesh.lookAt(this.h);
   },
 
   tick(t) {
@@ -29,10 +58,47 @@ AFRAME.registerComponent('vr-hud', {
     const xr = sc.is('vr-mode') || sc.is('ar-mode');
     let dom = false;
     if (xr && sc.renderer.xr.getSession()) dom = !!sc.renderer.xr.getSession().domOverlayState;
-    const show = xr && !dom && (DR.state.phase === 'playing' || DR.state.phase === 'ended' || DR.state.phase === 'placing') && !DR.state.modal;
-    this.pm.visible = show && !!this.label && DR.state.phase !== 'placing';
-    if (this.mesh.visible !== show) { this.mesh.visible = show; if (show) this.draw(); }
-    if (show && this.subtitle && performance.now() > this.subUntil) { this.subtitle = ''; this.draw(); }
+    const ph = DR.state.phase, on = xr && !dom && !DR.state.modal;
+    const big = on && (ph === 'ended' || ph === 'placing');
+    if (this.float.mesh.visible !== big) { this.float.mesh.visible = big; if (big) { this.draw(); this.place(this.float.mesh, 1.1, -0.1, 1); } }
+    if (big) this.follow(this.float.mesh, 1.1, -0.1);
+
+    // pulso: aparece quando olhas para a mão esquerda e o livro está fechado
+    let wantWrist = 0;
+    if (on && ph === 'playing' && !DR.book.isOpen()) {
+      const cam = sc.camera; cam.getWorldPosition(this.h); cam.getWorldDirection(this.f);
+      this.hand.object3D.getWorldPosition(this.w); this.w.sub(this.h).normalize();
+      if (this.f.dot(this.w) > 0.86) wantWrist = 1;
+    }
+    this.fade += (wantWrist - this.fade) * 0.2;
+    this.wrist.mesh.visible = this.fade > 0.03;
+    this.wrist.mesh.material.opacity = this.fade;
+
+    // legendas da narrativa, no espaço
+    const showSub = on && ph !== 'placing' && !!this.subtitle;
+    if (showSub && performance.now() > this.subUntil) { this.subtitle = ''; this.draw(); }
+    this.sub.mesh.visible = on && ph !== 'placing' && !!this.subtitle;
+    if (this.sub.mesh.visible) { if (this.snapSub) { this.place(this.sub.mesh, 1.2, -0.2, 1); this.snapSub = false; } else this.follow(this.sub.mesh, 1.2, -0.2); }
+
+    // nome da ação, por cima do objeto apontado
+    const hov = sc.systems['dr-interaction'].hover;
+    this.pm.visible = on && !!this.label && !!hov && ph !== 'placing';
+    if (this.pm.visible) {
+      hov.object3D.getWorldPosition(this.v); this.v.y += 0.28;
+      this.pm.position.copy(this.v); this.pm.lookAt(sc.camera.getWorldPosition(this.h));
+    }
+  },
+
+  drawSub() {
+    const g = this.sub.canvas.getContext('2d'), W = 1024, H = 170;
+    g.clearRect(0, 0, W, H);
+    if (this.subtitle) {
+      panel(g, 0, 0, W, H);
+      g.textBaseline = 'alphabetic'; g.textAlign = 'left';
+      g.fillStyle = '#e6dcd2'; g.font = 'italic 30px Georgia';
+      wrap(g, this.subtitle, 32, 62, W - 64, 40, 3);
+    }
+    this.sub.tex.needsUpdate = true;
   },
 
   drawPrompt() {
@@ -49,9 +115,13 @@ AFRAME.registerComponent('vr-hud', {
   },
 
   draw() {
-    const g = this.canvas.getContext('2d'), W = 1024, H = 300, st = DR.state;
+    this.drawSub();
+    const st = DR.state, playing = st.phase === 'playing';
+    const tgt = playing ? this.wrist : this.float;
+    const g = tgt.canvas.getContext('2d'), W = 1024, H = 300;
     g.clearRect(0, 0, W, H);
     panel(g, 0, 0, W, H);
+    this.tex = tgt.tex;
     if (st.phase === 'placing') {
       const d = this.placing || { count: 0, min: 8, text: '' };
       g.fillStyle = '#e6dcd2'; g.font = '700 40px Arial'; g.textAlign = 'left';
@@ -90,15 +160,8 @@ AFRAME.registerComponent('vr-hud', {
     g.fillStyle = 'rgba(230,220,210,0.18)'; g.fillRect(32, 118, W - 64, 2);
     // objetivo ou, enquanto dura, a legenda da narrativa
     g.textAlign = 'left';
-    if (this.subtitle) {
-      g.fillStyle = '#e6dcd2'; g.font = 'italic 30px Georgia';
-      wrap(g, this.subtitle, 32, 164, W - 64, 38, 3);
-    } else {
-      g.fillStyle = '#e6dcd2'; g.font = '30px Arial';
-      wrap(g, m.objective, 32, 164, W - 64, 38, 2);
-      g.fillStyle = '#7d7a76'; g.font = '600 22px Arial';
-      g.fillText('A  dica        Y  livro de notas        X  menu', 32, 270);
-    }
+    g.fillStyle = '#e6dcd2'; g.font = '30px Arial';
+    wrap(g, m.objective, 32, 164, W - 64, 38, 3);
     this.tex.needsUpdate = true;
   },
 });

@@ -43,7 +43,7 @@
            vr-mode-ui="enabled: false"
            loading-screen="enabled: false"
            device-orientation-permission-ui="enabled: true"
-           webxr="optionalFeatures: local-floor, bounded-floor, hit-test, plane-detection, anchors, hand-tracking; overlayElement: #overlay"
+           webxr="optionalFeatures: local-floor, bounded-floor, hit-test, plane-detection, mesh-detection, anchors, hand-tracking; overlayElement: #overlay"
            dark-veil anchor-placer plane-scanner world-anchor>
     <!-- materiais reutilizáveis (A-Frame: mixins) -->
     <a-assets>
@@ -198,6 +198,10 @@
             <label class="pill"><input type="radio" name="space" value="auto" checked> <span id="lbl-auto">Aleatório</span></label>
             <label class="pill"><input type="radio" name="space" value="manual"> <span id="lbl-manual">Manual</span></label>
           </div>
+          <div class="opt" id="opt-mesh" hidden>
+            <label>Teste</label>
+            <label class="pill"><input type="checkbox" id="use-mesh" checked> usar a malha 3D da sala</label>
+          </div>
           <div class="opt" id="opt-dims">
             <label>Medidas (m)</label>
             <input type="number" id="dim-w" min="3" max="12" step="0.1" value="5.5" aria-label="Largura"> ×
@@ -216,7 +220,7 @@
             <li>A lanterna aponta para onde olhas. Só vês uma pista se a luz lhe chegar diretamente.</li>
             <li>Anda pela sala e olha também para cima e para trás.</li>
             <li>Computador: <kbd>WASD</kbd> anda, <kbd>E</kbd> ou clique usa, <kbd>F</kbd> liga a lanterna, <kbd>Q</kbd> fecha o painel, <kbd>N</kbd> livro de notas, <kbd>H</kbd> ajuda.</li>
-            <li>VR (Quest): o comando direito é a lanterna. Gatilho usa, grip liga a lanterna, A dica, B fecha, X menu, Y livro de notas. Stick esquerdo anda e direito roda.</li>
+            <li>VR (Quest): o comando direito é a lanterna. Gatilho usa, grip liga a lanterna, A dica, B fecha, X menu. Aponta a lanterna ao livro (na mão esquerda) para o abrir. Stick esquerdo anda e direito roda.</li>
             <li>AR: toca nas paredes e mesas para marcar a sala; depois toca para usar.</li>
           </ul>
         </div>
@@ -242,10 +246,9 @@
       </div>
       <div class="hud-objective" id="hud-objective"></div>
       <div class="hud-buttons">
-        <button id="btn-hint" class="icon text" title="Dica (G)" aria-label="Dica">Dica</button>
         <button id="btn-sound" class="icon text" title="Som (M)" aria-label="Som">Som</button>
         <button id="btn-help" class="icon" title="Ajuda (H)" aria-label="Ajuda">?</button>
-        <button id="btn-book" class="icon text" title="Livro de notas (N)" aria-label="Livro de notas">Livro</button>
+        <button id="btn-reveal" class="icon text" title="Mostrar onde estão as pistas (P) — só para testar" aria-label="Mostrar pistas">Pistas</button>
       </div>
     </section>
 

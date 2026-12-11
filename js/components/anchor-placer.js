@@ -112,7 +112,21 @@ AFRAME.registerComponent('anchor-placer', {
     const sc = this.el.sceneEl;
     let hit = null;
 
-    if (this.mode === 'hittest' && this.hitSource && sc.frame) {
+    // planos já lidos na sala (máscaras): referência fiável de onde estão as paredes e mesas reais
+    if (this.mode === 'hittest') {
+      const sys0 = sc.systems['dr-interaction'];
+      if (sys0.solids.length) {
+        sys0.aim(this.o, this.d);
+        this.ray.set(this.o, this.d); this.ray.far = 12;
+        const h0 = this.ray.intersectObjects(sys0.solids, false)[0];
+        if (h0 && h0.face) {
+          const n = h0.face.normal.clone().transformDirection(h0.object.matrixWorld).normalize();
+          if (n.dot(this.d) > 0) n.negate();
+          hit = { pos: h0.point.clone().addScaledVector(n, 0.04), normal: n };      // as máscaras ficam 4 cm atrás da superfície
+        }
+      }
+    }
+    if (!hit && this.mode === 'hittest' && this.hitSource && sc.frame) {
       const res = sc.frame.getHitTestResults(this.hitSource);
       const ref = sc.renderer.xr.getReferenceSpace();
       if (res.length) {
@@ -153,7 +167,7 @@ AFRAME.registerComponent('anchor-placer', {
       const now = performance.now();
       if (hit) this.lastReal = now;
       const waiting = now - Math.max(this.lastReal, this.t0 || now);
-      if (!hit && waiting > 2500) {
+      if (!hit && waiting > 2500 && !sc.systems['dr-interaction'].solids.length) {
         const sys = sc.systems['dr-interaction'];
         sys.aim(this.o, this.d);
         if (this.d.y < -0.2) { const t = -this.o.y / this.d.y; hit = { pos: this.o.clone().addScaledVector(this.d, t), normal: new THREE.Vector3(0, 1, 0), fake: true }; }
