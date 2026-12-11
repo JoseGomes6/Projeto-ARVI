@@ -229,6 +229,7 @@
       if (cfg.interact) el.setAttribute('interactable', { label: cfg.interact });
       el.clueInfo = cfg;
       el.surface = surface;
+      if (surface.src) { el.planeSrc = Object.assign({ lift: lift }, surface.src); DR.bound.clues.push(el); }
       this.container().appendChild(el);
       return el;
     },

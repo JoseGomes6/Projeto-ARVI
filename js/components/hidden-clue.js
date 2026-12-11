@@ -70,7 +70,8 @@ AFRAME.registerComponent('hidden-clue', {
         const sizeAng = Math.atan((this.data.size * 0.5) / dist);
         const half = beam.halfAngle;
         const off = ang - sizeAng;                         // distância angular ao centro do feixe
-        const facing = -this.v.dot(this.nrm);              // a superfície tem de olhar para o jogador
+        let facing = -this.v.dot(this.nrm);                // a superfície tem de olhar para o jogador
+        if (this.el.surface && this.el.surface.real) facing = Math.abs(facing);   // planos reais: o sentido da normal pode vir invertido
         if (off < half * this.data.inner && facing > 0.1) {
           // quanto mais central, mais depressa revela
           k = 1 - THREE.MathUtils.smoothstep(off, half * 0.25, half * this.data.inner);
@@ -82,7 +83,7 @@ AFRAME.registerComponent('hidden-clue', {
             this.occTimer = 0.12;
             const solids = this.el.sceneEl.systems['dr-interaction'].solids;
             this.ray.set(beam.origin, this.v);
-            this.ray.far = dist - 0.06;
+            this.ray.far = dist - (this.el.surface && this.el.surface.real ? 0.25 : 0.06);   // planos reais: ignora planos colados à pista
             this.occluded = solids.length ? this.ray.intersectObjects(solids, false).length > 0 : false;
           }
           if (this.occluded) k = 0;

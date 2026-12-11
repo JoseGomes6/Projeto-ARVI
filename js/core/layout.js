@@ -25,7 +25,7 @@
     if (n.y > 0.7) kind = y < 0.45 ? 'floor' : y < 1.35 ? 'table' : 'object';
     else if (n.y < -0.7) kind = 'ceiling';
     if (a.kind) kind = a.kind;
-    return surface(kind, a.pos.clone(), n.clone().normalize(), { real: true });
+    return surface(kind, a.pos.clone(), n.clone().normalize(), { real: true, src: a.src });
   }
 
   // paredes: 0 norte(z-) 1 este(x+) 2 sul(z+) 3 oeste(x-); normal aponta para o interior
@@ -110,7 +110,7 @@
         if (!cands.length) cands = this.pool.slice();
         if (!cands.length) break;
         const refs = this.used.map((s) => s.pos).concat(opts.avoid || [], [this.start]);
-        let best = null, bestScore = -1;
+        let best = null, bestScore = -Infinity;
         cands.forEach((s) => {
           let md = Infinity;
           refs.forEach((r) => { md = Math.min(md, s.pos.distanceTo(r)); });

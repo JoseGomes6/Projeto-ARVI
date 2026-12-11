@@ -25,6 +25,8 @@
         layout.nearDoor(),
         layout.pick(1, { kinds: ['floor', 'object', 'table'] })[0],
       ].filter(Boolean);
+      // tem de haver sempre os 4 números na sala: se faltar um tipo de superfície, usa outra qualquer
+      while (spots.length < 4) { const x = layout.pick(1, { minDist: 0.5 })[0]; if (!x) break; spots.push(x); }
       const order = U.shuffle([0, 1, 2, 3]);
       spots.forEach((s, i) => {
         const pos = order[i];

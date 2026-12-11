@@ -48,3 +48,5 @@
     },
   };
 })();
+
+DR.bound = { clues: [], masks: [] };   // pistas e máscaras que seguem planos WebXR

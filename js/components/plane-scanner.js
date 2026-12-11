@@ -107,6 +107,8 @@ AFRAME.registerComponent('plane-scanner', {
       const side = y.dot(head.clone().sub(c)) >= 0 ? -1 : 1;
       m.matrixAutoUpdate = false;
       m.matrix.copy(e.matrix).multiply(new THREE.Matrix4().makeTranslation(0, 0.04 * side, 0));
+      m.userData.src = { plane: e.plane, recess: 0.04 * side };
+      DR.bound.masks.push(m);
       m.renderOrder = -10;
       m.frustumCulled = false;
       world.add(m);
@@ -250,6 +252,7 @@ AFRAME.registerComponent('plane-scanner', {
         up.y = 0; up.normalize();
         if (up.dot(pos.copy(head).sub(c)) < 0) up.negate();            // normal virada para o jogador
       }
+      const inv = e.matrix.clone().invert();
       const count = Math.min(max, Math.max(1, Math.round(area * 3)));
       const cx = e.poly.reduce((s, q) => s + q.x, 0) / e.poly.length, cz = e.poly.reduce((s, q) => s + q.z, 0) / e.poly.length;
       let tries = 0, got = 0;
@@ -260,7 +263,8 @@ AFRAME.registerComponent('plane-scanner', {
         if (!inside(e.poly, sx, sz)) continue;
         pos.set(sx, 0, sz).applyMatrix4(e.matrix);
         if (kind === 'wall' && (pos.y < 0.4 || pos.y > 2.2)) continue;
-        out.push({ pos: pos.clone(), normal: up.clone(), kind });
+        const loc = new THREE.Vector3(sx, 0, sz);
+        out.push({ pos: pos.clone(), normal: up.clone(), kind, src: { plane: e.plane, local: loc, nLocal: up.clone().transformDirection(inv) } });
         got++;
       }
     });
@@ -278,25 +282,49 @@ function inside(p, x, z) {
   return c;
 }
 
-/* Mantém a sala presa ao mundo real: cria uma âncora WebXR na origem e, em cada imagem, aplica a
- * sua pose a #room e #world. Se o Quest recentra ou corrige o seu mapa, as pistas acompanham-no. */
+/* Mantém a sala presa ao mundo real, em cada imagem:
+ *  1) uma âncora WebXR na origem (criada dentro de uma imagem ativa, senão o browser recusa) leva #room e #world
+ *     para onde o Quest decidir que fica o mundo, se ele corrigir ou recentrar o seu mapa;
+ *  2) cada pista e cada máscara que nasceu num plano segue esse plano: se o Quest refinar o plano, a pista acompanha-o. */
 AFRAME.registerComponent('world-anchor', {
-  init() { this.anchor = null; this.pending = false; this.targets = []; },
+  init() { this.anchor = null; this.want = false; this.targets = []; this.A = new THREE.Matrix4(); this.Ai = new THREE.Matrix4(); this.P = new THREE.Matrix4(); this.p = new THREE.Vector3(); this.n = new THREE.Vector3(); this.T = new THREE.Matrix4(); },
   async begin() {
-    const sc = this.el, frame = sc.frame;
     this.targets = [document.getElementById('room'), document.getElementById('world')].filter(Boolean);
-    if (!sc.is('ar-mode') || !frame || !frame.createAnchor) return;
-    try {
-      const ref = sc.renderer.xr.getReferenceSpace();
-      this.anchor = await frame.createAnchor(new XRRigidTransform({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0, w: 1 }), ref);
-    } catch (e) { console.warn('Âncora do mundo indisponível:', e); this.anchor = null; }
+    this.want = this.el.is('ar-mode');          // a âncora cria-se no próximo tick, dentro de uma imagem ativa
   },
   tick() {
     const sc = this.el, frame = sc.frame;
-    if (!this.anchor || !frame || !sc.is('ar-mode')) return;
-    const pose = frame.getPose(this.anchor.anchorSpace, sc.renderer.xr.getReferenceSpace());
-    if (!pose) return;
-    const m = new THREE.Matrix4().fromArray(pose.transform.matrix);
-    this.targets.forEach((t) => { t.object3D.matrixAutoUpdate = false; t.object3D.matrix.copy(m); t.object3D.matrixWorldNeedsUpdate = true; });
+    if (!frame || !sc.is('ar-mode') || !this.targets.length) return;
+    const ref = sc.renderer.xr.getReferenceSpace();
+    if (this.want && !this.anchor && frame.createAnchor) {
+      this.want = false;
+      frame.createAnchor(new XRRigidTransform({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0, w: 1 }), ref)
+        .then((a) => { this.anchor = a; }).catch((e) => console.warn('Âncora do mundo indisponível:', e));
+    }
+    this.A.identity();
+    if (this.anchor) {
+      const pose = frame.getPose(this.anchor.anchorSpace, ref);
+      if (pose) this.A.fromArray(pose.transform.matrix);
+    }
+    this.targets.forEach((t) => { t.object3D.matrixAutoUpdate = false; t.object3D.matrix.copy(this.A); t.object3D.matrixWorldNeedsUpdate = true; });
+    this.Ai.copy(this.A).invert();
+    // pistas coladas a planos
+    DR.bound.clues = DR.bound.clues.filter((el) => el.parentNode);
+    DR.bound.clues.forEach((el) => {
+      const s = el.planeSrc, pose = frame.getPose(s.plane.planeSpace, ref);
+      if (!pose) return;
+      this.P.fromArray(pose.transform.matrix);
+      this.p.copy(s.local).applyMatrix4(this.P);
+      this.n.copy(s.nLocal).transformDirection(this.P);
+      this.p.addScaledVector(this.n, s.lift).applyMatrix4(this.Ai);
+      el.object3D.position.copy(this.p);
+    });
+    DR.bound.masks.forEach((m) => {
+      const s = m.userData.src, pose = frame.getPose(s.plane.planeSpace, ref);
+      if (!pose) return;
+      this.P.fromArray(pose.transform.matrix);
+      m.matrix.copy(this.Ai).multiply(this.P).multiply(this.T.makeTranslation(0, s.recess, 0));
+      m.matrixWorldNeedsUpdate = true;
+    });
   },
 });

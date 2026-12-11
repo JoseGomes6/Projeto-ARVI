@@ -28,6 +28,7 @@ AFRAME.registerComponent('book-hand', {
     $('book-next').addEventListener('click', () => this.turn(1));
     $('book-close').addEventListener('click', () => { if (this.open) this.toggle(); });
 
+    this.el.sceneEl.addEventListener('enter-vr', () => setTimeout(() => this.attachToHand(), 300));
     // Em VR o livro passa para o comando esquerdo; o stick esquerdo vira as páginas enquanto estiver aberto.
     const hand = $('handL');
     if (hand) {
@@ -53,21 +54,33 @@ AFRAME.registerComponent('book-hand', {
     }
   },
 
-  /** Em VR/AR: apontar a lanterna ao livro abre-o; apontar para outro lado fecha-o. Sem botões. */
+  /** Em VR/AR: apontar a lanterna ao livro abre-o; apontar para outro lado fecha-o. Sem botões.
+   *  Mede a distância do centro do livro ao raio da lanterna (em metros), por isso é igualmente fácil perto ou longe. */
   tick(t, dtMs) {
+    const sc = this.el.sceneEl;
+    if (!(sc.is('vr-mode') || sc.is('ar-mode'))) return;
+    if (!this.vr) this.attachToHand();                       // caso o evento do comando tenha chegado antes de estarmos prontos
     if (!this.vr || DR.state.phase !== 'playing' || DR.state.modal) return;
-    const beam = this.el.sceneEl.systems.torch.beam;
+    const beam = sc.systems.torch.beam;
     if (!this.bp) { this.bp = new THREE.Vector3(); this.tv = new THREE.Vector3(); this.aimT = 0; this.awayT = 0; }
     this.el.object3D.getWorldPosition(this.bp);
     this.tv.copy(this.bp).sub(beam.origin);
-    const dist = this.tv.length();
-    const cos = dist > 0.01 ? this.tv.divideScalar(dist).dot(beam.dir) : 1;
-    const ang = Math.acos(THREE.MathUtils.clamp(cos, -1, 1));
+    const along = this.tv.dot(beam.dir);                     // distância ao longo do raio
+    const off = this.tv.addScaledVector(beam.dir, -along).length();    // distância perpendicular ao raio
+    const near = along > 0.05 && along < 1.3;
+    const onBook = near && off < (this.open ? 0.32 : 0.15);  // 15 cm para abrir, 32 cm para o manter aberto
     const dt = Math.min(dtMs, 100) / 1000;
-    const onBook = dist < 1.1 && ang < (this.open ? 0.5 : 0.22);       // ≈ 12° para abrir, ≈ 29° para o manter aberto
     if (onBook) { this.aimT += dt; this.awayT = 0; } else { this.awayT += dt; this.aimT = 0; }
-    if (!this.open && this.aimT > 0.45) this.toggle();
-    else if (this.open && this.awayT > 1.0) this.toggle();
+    if (!this.open && this.aimT > 0.35) this.toggle();
+    else if (this.open && this.awayT > 1.2) this.toggle();
+  },
+
+  attachToHand() {
+    const hand = document.getElementById('handL');
+    if (!hand || !hand.object3D) return;
+    hand.object3D.add(this.el.object3D);
+    this.vr = true; this.setPose(false, true);
+    const m = hand.getObject3D('mesh'); if (m) m.visible = false;
   },
 
   /** Poses (posição, rotação, escala) conforme está na cabeça ou no comando. */
