@@ -213,8 +213,7 @@
   /* ------------------------------------------------------------------ */
   /* Sala a partir de âncoras (AR hit-test / pontos marcados)           */
   /* ------------------------------------------------------------------ */
-  function anchorLayout(anchors, opts) {
-    opts = opts || {};
+  function anchorLayout(anchors) {
     const surfaces = anchors.map(classifyAnchor);
     let minX = 0, maxX = 0, minZ = 0, maxZ = 0, maxY = 2.4;
     surfaces.forEach((s) => {
@@ -249,8 +248,7 @@
     }
     L.surfaces = surfaces.filter((s) => s.kind !== 'door');
     // completa com pontos sintéticos para haver sempre superfícies suficientes
-    // sala real lida do Quest: nunca inventar superfícies (ficariam a flutuar fora das paredes verdadeiras)
-    const need = opts.noFill && L.surfaces.length >= 6 ? 0 : Math.max(0, 22 - L.surfaces.length);
+    const need = Math.max(0, 22 - L.surfaces.length);
     for (let i = 0; i < need; i++) {
       const r = Math.random();
       const s = r < 0.65 ? L.wallSpot() : r < 0.9 ? L.floorSpot() : L.ceilingSpot();
@@ -262,7 +260,7 @@
 
   DR.layout = {
     generate(opts) {
-      if (opts.anchors && opts.anchors.length) return anchorLayout(opts.anchors, opts);
+      if (opts.anchors && opts.anchors.length) return anchorLayout(opts.anchors);
       return virtualLayout(opts.dims, opts.randomize);
     },
     classifyAnchor,

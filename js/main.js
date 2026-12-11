@@ -65,12 +65,12 @@
       DR.ui.hide('menu'); DR.ui.show('placing');
       if (DR.state.xrKind !== 'vr') DR.ui.show('crosshair');
       placer.start(opts).then((mode) => {
-        const txt = opts.text ? opts.text : mode === 'hittest'
+        const txt = mode === 'hittest'
           ? 'Aponta para paredes, mesas e chão e toca (ou prime o gatilho) para marcar. Marca pelo menos 8 pontos, bem espalhados.'
           : opts.virtual
             ? 'Aponta para paredes, mesas e chão e marca com E ou clique. Podes concluir quando quiseres; o resto é gerado.'
             : 'Sem hit-test, a marcação usa o ponto para onde olhas. Marca paredes e mesas à tua volta e conclui quando quiseres.';
-        DR.ui.placing(0, opts.min || 8, opts.single ? txt : txt + (headset ? ' Para concluir, botão A ou X.' : ' Para concluir, o botão ou a tecla H.'));
+        DR.ui.placing(0, 8, txt + (headset ? ' Para concluir, botão A ou X.' : ' Para concluir, o botão ou a tecla H.'));
       });
       const finish = () => {
         cleanup();
@@ -79,7 +79,7 @@
       };
       const onHelp = () => finish();
       const onEnter = (e) => { if (e.key === 'enter') finish(); };
-      const auto = setInterval(() => { if (headset && placer.anchors.length >= (opts.single ? 1 : 12)) finish(); }, 500);
+      const auto = setInterval(() => { if (headset && placer.anchors.length >= 12) finish(); }, 500);
       const cleanup = () => { clearInterval(auto); DR.bus.off('help', onHelp); DR.bus.off('key', onEnter); $('btn-finish').onclick = null; $('btn-undo').onclick = null; };
       $('btn-finish').onclick = finish;
       $('btn-undo').onclick = () => placer.undo();
@@ -138,18 +138,8 @@
           DR.ui.toast('Não consegui ler a sala. Marca à mão as paredes e mesas.', 4000);
           anchors = anchors.concat(await placingPhase({ virtual: false }, headset));
         }
-        if (!anchors.some((a) => a.kind === 'door')) {
-          // o Quest não identificou a porta: o jogador aponta para a porta verdadeira
-          const d = await placingPhase({ virtual: false, single: true, min: 1,
-            text: 'Aponta o comando para a porta da sala e carrega no gatilho para a marcar.' }, headset);
-          if (d.length) {
-            const a = d[0]; const n = new THREE.Vector3(a.normal.x, 0, a.normal.z);
-            if (n.lengthSq() < 0.01) n.set(0, 0, 1);
-            anchors.push({ pos: new THREE.Vector3(a.pos.x, Math.min(a.pos.y, 1.0), a.pos.z), normal: n.normalize(), kind: 'door' });
-          }
-        }
       } else anchors = await placingPhase({ virtual: false }, headset);
-      layout = DR.layout.generate({ anchors, dims: st.dims, randomize: true, noFill: true });
+      layout = DR.layout.generate({ anchors, dims: st.dims, randomize: true });
     } else {
       layout = DR.layout.generate({ dims: st.dims, randomize });
       builder.build(layout, { visible: kind !== 'ar' });
