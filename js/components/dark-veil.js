@@ -3,7 +3,7 @@
  * uma esfera invertida e quase opaca cobre tudo, exceto onde passa o feixe da lanterna
  * (máscara cónica calculada no shader a partir da geometria do feixe). */
 AFRAME.registerComponent('dark-veil', {
-  schema: { darkness: { default: 0.975 } },
+  schema: { darkness: { default: 0.996 } },
 
   init() {
     const m = new THREE.ShaderMaterial({
@@ -21,7 +21,7 @@ AFRAME.registerComponent('dark-veil', {
           vec3 d = normalize(vW - uOrigin);
           float c = dot(d, uDir);
           float lit = smoothstep(uCos, uCosIn, c) * uOn;
-          float a = uDark * (1.0 - lit * 0.97);
+          float a = uDark * (1.0 - lit * 0.985);
           a += (h(gl_FragCoord.xy + uTime) - 0.5) * 0.02;   // grão
           gl_FragColor = vec4(0.0, 0.0, 0.0, clamp(a, 0.0, 1.0));
         }`,
@@ -44,8 +44,8 @@ AFRAME.registerComponent('dark-veil', {
     this.mesh.position.copy(this.cam);
     u.uOrigin.value.copy(beam.origin);
     u.uDir.value.copy(beam.dir);
-    u.uCos.value = Math.cos(beam.halfAngle * 1.05);
-    u.uCosIn.value = Math.cos(beam.halfAngle * 0.35);
+    u.uCos.value = Math.cos(beam.halfAngle * 1.0);
+    u.uCosIn.value = Math.cos(beam.halfAngle * 0.5);
     u.uOn.value = beam.on ? 1 : 0;
     u.uTime.value = (t % 1000) * 0.01;
   },

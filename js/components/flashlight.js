@@ -15,8 +15,8 @@ AFRAME.registerSystem('torch', {
 AFRAME.registerComponent('flashlight', {
   schema: {
     intensity: { default: 15 },
-    minAngle: { default: 10 },   // graus (feixe fechado)
-    maxAngle: { default: 26 },   // graus (feixe aberto)
+    minAngle: { default: 6 },   // graus (feixe fechado)
+    maxAngle: { default: 14 },   // graus (feixe aberto)
     color: { default: '#ffedd2' },
   },
 

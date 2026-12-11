@@ -57,7 +57,7 @@ AFRAME.registerComponent('plane-scanner', {
       let e = this.planes.get(p);
       if (!e || e.changed !== p.lastChangedTime) {
         if (e && e.line) { this.root.remove(e.line); e.line.geometry.dispose(); }
-        e = { plane: p, changed: p.lastChangedTime, label: (p.semanticLabel || '').toLowerCase(), orientation: p.orientation };
+        e = { plane: p, changed: p.lastChangedTime, label: (p.semanticLabel || '').toLowerCase().replace(/[_-]/g, ' '), orientation: p.orientation };
         e.poly = Array.from(p.polygon || []).map((q) => ({ x: q.x, z: q.z }));
         e.line = this.makeOutline(e.poly);
         this.root.add(e.line);
@@ -92,15 +92,24 @@ AFRAME.registerComponent('plane-scanner', {
     this.planes.forEach((e) => {
       if (!e.matrix || e.poly.length < 3) return;
       const area = polyArea(e.poly);
-      if (area < 0.15 || e.label === 'window' || e.label === 'screen' || e.label === 'lamp') return;
+      const lb = e.label;
+      if (/door/.test(lb)) {                       // porta real: uma âncora no centro do plano, virada para o jogador
+        const dc = new THREE.Vector3().setFromMatrixPosition(e.matrix);
+        const dn = new THREE.Vector3(e.matrix.elements[4], 0, e.matrix.elements[6]);
+        if (dn.lengthSq() < 0.01) dn.set(head.x - dc.x, 0, head.z - dc.z);
+        dn.normalize(); if (dn.dot(pos.copy(head).sub(dc)) < 0) dn.negate();
+        out.push({ pos: new THREE.Vector3(dc.x, Math.min(dc.y, 1.0), dc.z), normal: dn, kind: 'door' });
+        return;
+      }
+      if (area < 0.15 || /window|screen|lamp/.test(lb)) return;
       up.set(e.matrix.elements[4], e.matrix.elements[5], e.matrix.elements[6]).normalize();   // eixo Y = normal do plano
       const horizontal = Math.abs(up.y) > 0.7;
       const c = new THREE.Vector3().setFromMatrixPosition(e.matrix);
       let kind, max;
       if (horizontal) {
-        if (e.label === 'ceiling' || c.y > 1.8) { kind = 'ceiling'; max = 2; up.set(0, -1, 0); }
-        else if (c.y < 0.25 || e.label === 'floor') { kind = 'floor'; max = 5; up.set(0, 1, 0); }
-        else { kind = c.y < 1.35 ? 'table' : 'object'; max = e.label === 'table' ? 8 : 4; up.set(0, 1, 0); }
+        if (/ceiling/.test(e.label) || c.y > 1.8) { kind = 'ceiling'; max = 2; up.set(0, -1, 0); }
+        else if (c.y < 0.25 || /floor/.test(e.label)) { kind = 'floor'; max = 5; up.set(0, 1, 0); }
+        else { kind = c.y < 1.35 ? 'table' : 'object'; max = /table|desk/.test(e.label) ? 8 : 4; up.set(0, 1, 0); }
       } else {
         kind = 'wall'; max = 10;
         up.y = 0; up.normalize();
@@ -133,3 +142,26 @@ function inside(p, x, z) {
   }
   return c;
 }
+
+/* Mantém a sala presa ao mundo real: cria uma âncora WebXR na origem e, em cada imagem, aplica a
+ * sua pose a #room e #world. Se o Quest recentra ou corrige o seu mapa, as pistas acompanham-no. */
+AFRAME.registerComponent('world-anchor', {
+  init() { this.anchor = null; this.pending = false; this.targets = []; },
+  async begin() {
+    const sc = this.el, frame = sc.frame;
+    this.targets = [document.getElementById('room'), document.getElementById('world')].filter(Boolean);
+    if (!sc.is('ar-mode') || !frame || !frame.createAnchor) return;
+    try {
+      const ref = sc.renderer.xr.getReferenceSpace();
+      this.anchor = await frame.createAnchor(new XRRigidTransform({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0, w: 1 }), ref);
+    } catch (e) { console.warn('Âncora do mundo indisponível:', e); this.anchor = null; }
+  },
+  tick() {
+    const sc = this.el, frame = sc.frame;
+    if (!this.anchor || !frame || !sc.is('ar-mode')) return;
+    const pose = frame.getPose(this.anchor.anchorSpace, sc.renderer.xr.getReferenceSpace());
+    if (!pose) return;
+    const m = new THREE.Matrix4().fromArray(pose.transform.matrix);
+    this.targets.forEach((t) => { t.object3D.matrixAutoUpdate = false; t.object3D.matrix.copy(m); t.object3D.matrixWorldNeedsUpdate = true; });
+  },
+});

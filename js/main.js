@@ -151,6 +151,7 @@
       }
     }
     DR.ui.hide('placing');
+    if (kind === 'ar') { try { await scene.components['world-anchor'].begin(); } catch (e) { /* sem âncora */ } }
     DR.levels.begin(layout);
   }
 

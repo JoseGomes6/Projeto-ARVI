@@ -44,7 +44,7 @@
            loading-screen="enabled: false"
            device-orientation-permission-ui="enabled: true"
            webxr="optionalFeatures: local-floor, bounded-floor, hit-test, plane-detection, anchors, hand-tracking; overlayElement: #overlay"
-           dark-veil anchor-placer plane-scanner>
+           dark-veil anchor-placer plane-scanner world-anchor>
     <!-- materiais reutilizáveis (A-Frame: mixins) -->
     <a-assets>
       <canvas id="book-canvas" width="640" height="800"></canvas>
@@ -63,7 +63,7 @@
     </a-assets>
 
     <!-- luz ambiente quase nula (também evita as luzes por defeito do A-Frame) -->
-    <a-entity id="ambient" light="type: ambient; color: #1a1c26; intensity: 0.05"></a-entity>
+    <a-entity id="ambient" light="type: ambient; color: #1a1c26; intensity: 0.02"></a-entity>
 
     <a-entity id="room" room-builder></a-entity>
     <a-entity id="world"></a-entity>
@@ -79,7 +79,7 @@
             <a-entity id="lamp-sway"
                       animation__pos="property: position; from: 0 0 0; to: 0.004 -0.006 0.003; dir: alternate; loop: true; dur: 2300; easing: easeInOutSine"
                       animation__rot="property: rotation; from: 0 0 0; to: 0.7 -0.5 0.3; dir: alternate; loop: true; dur: 3100; easing: easeInOutSine">
-              <a-entity id="spot" light="type: spot; color: #ffedd2; intensity: 15; distance: 15; decay: 1.7; angle: 17; penumbra: 1; castShadow: true;
+              <a-entity id="spot" light="type: spot; color: #ffedd2; intensity: 15; distance: 15; decay: 1.7; angle: 11; penumbra: 1; castShadow: true;
                                          shadowMapWidth: 1024; shadowMapHeight: 1024; shadowBias: -0.0004; shadowCameraNear: 0.08; shadowCameraFar: 15"></a-entity>
 
               <a-entity id="lamp-model" scale="1.15 1.15 1.15" rotation="0 0 -7">

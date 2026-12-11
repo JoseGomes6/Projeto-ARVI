@@ -232,7 +232,11 @@
 
     // porta = parede marcada mais distante do início (ou parede sintetizada)
     const walls = surfaces.filter((s) => s.kind === 'wall');
-    if (walls.length) {
+    const realDoor = surfaces.find((s) => s.kind === 'door');
+    if (realDoor) {
+      L.door = { pos: realDoor.pos.clone(), normal: V3(realDoor.normal.x, 0, realDoor.normal.z).normalize(), wall: -1, real: true };
+      surfaces.splice(surfaces.indexOf(realDoor), 1);
+    } else if (walls.length) {
       walls.sort((a, b) => b.pos.length() - a.pos.length());
       const w = walls[0];
       const n = V3(w.normal.x, 0, w.normal.z).normalize();
@@ -242,7 +246,7 @@
       const f = wallFrame(room, U.randInt(0, 3));
       L.door = { pos: f.origin.clone().add(V3(0, 1.0, 0)), normal: f.normal.clone(), wall: -1 };
     }
-    L.surfaces = surfaces;
+    L.surfaces = surfaces.filter((s) => s.kind !== 'door');
     // completa com pontos sintéticos para haver sempre superfícies suficientes
     const need = Math.max(0, 22 - L.surfaces.length);
     for (let i = 0; i < need; i++) {
