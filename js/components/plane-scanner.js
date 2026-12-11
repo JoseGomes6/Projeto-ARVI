@@ -35,6 +35,7 @@ AFRAME.registerComponent('plane-scanner', {
     this.active = false;
     DR.state.scanning = false;
     const anchors = force ? [] : this.buildAnchors();
+    if (!force) this.buildOcclusion();
     this.clearOutlines();
     this.resolve(anchors);
   },
@@ -74,6 +75,37 @@ AFRAME.registerComponent('plane-scanner', {
     if (n === 0 && elapsed > 12000) this.done(true);                  // nada detetado: cai para a marcação à mão
     else if (n >= 3 && elapsed > 9000 && now - this.lastChange > 3500) this.done();   // estabilizou
     else if (elapsed > 40000) this.done();
+  },
+
+  /* Máscaras de profundidade: os planos reais passam a tapar as pistas que ficam atrás deles
+   * (invisíveis, só escrevem profundidade) e a bloquear o feixe, como se a sala fosse sólida. */
+  buildOcclusion() {
+    const world = document.getElementById('world').object3D;
+    const sys = this.el.sceneEl.systems['dr-interaction'];
+    const head = new THREE.Vector3(); this.el.sceneEl.camera.getWorldPosition(head);
+    const mat = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: true, side: THREE.DoubleSide });
+    this.planes.forEach((e) => {
+      if (!e.matrix || e.poly.length < 3 || /window|screen|lamp|door/.test(e.label)) return;
+      const pts = e.poly.map((q) => new THREE.Vector2(q.x, q.z));
+      const tris = THREE.ShapeUtils.triangulateShape(pts, []);
+      if (!tris.length) return;
+      const pos = [];
+      tris.forEach((t) => t.forEach((i) => pos.push(e.poly[i].x, 0, e.poly[i].z)));
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      const m = new THREE.Mesh(g, mat);
+      // recuado 4 cm para dentro da superfície, para as pistas coladas a ela não ficarem cortadas
+      const y = new THREE.Vector3(e.matrix.elements[4], e.matrix.elements[5], e.matrix.elements[6]).normalize();
+      const c = new THREE.Vector3().setFromMatrixPosition(e.matrix);
+      const side = y.dot(head.clone().sub(c)) >= 0 ? -1 : 1;
+      m.matrixAutoUpdate = false;
+      m.matrix.copy(e.matrix).multiply(new THREE.Matrix4().makeTranslation(0, 0.04 * side, 0));
+      m.renderOrder = -10;
+      m.frustumCulled = false;
+      world.add(m);
+      m.updateMatrixWorld(true);
+      sys.solids.push(m);
+    });
   },
 
   makeOutline(poly) {

@@ -220,7 +220,9 @@
       const el = document.createElement('a-entity');
       const horiz = Math.abs(surface.normal.y) > 0.6 && surface.kind !== 'ceiling';
       const rot = orientation(surface.normal, surface.kind);
-      el.setAttribute('position', `${surface.pos.x} ${surface.pos.y} ${surface.pos.z}`);
+      // superfície real: 1,5 cm à frente do plano detetado, para a pista ficar rente sem se afundar
+      const lift = surface.real ? 0.015 : 0;
+      el.setAttribute('position', `${surface.pos.x + surface.normal.x * lift} ${surface.pos.y + surface.normal.y * lift} ${surface.pos.z + surface.normal.z * lift}`);
       el.setAttribute('rotation', `${rot.x} ${rot.y} ${rot.z}`);
       el.setAttribute('glyph-plane', { key: cfg.key, size: cfg.size, book: horiz });
       el.setAttribute('hidden-clue', { id: cfg.id, size: cfg.size * (horiz ? 1.2 : 1), group: cfg.group || '' });

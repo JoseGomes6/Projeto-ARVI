@@ -5,9 +5,9 @@ AFRAME.registerComponent('vr-hud', {
     this.canvas = DR.textures.canvas(1024, 300);
     this.tex = DR.textures.texFrom(this.canvas);
     const mat = new THREE.MeshBasicMaterial({ map: this.tex, transparent: true, depthTest: false, depthWrite: false, toneMapped: false, opacity: 0.92 });
-    this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.62 * 300 / 1024), mat);
+    this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(0.74, 0.74 * 300 / 1024), mat);
     this.mesh.renderOrder = 10000;
-    this.mesh.position.set(0, -0.27, -0.85);
+    this.mesh.position.set(0, -0.3, -0.85);
     this.el.setObject3D('mesh', this.mesh);
     this.mesh.visible = false;
     // aviso do que estás a apontar ("Gatilho · Rodar o cubo 2")
@@ -39,20 +39,19 @@ AFRAME.registerComponent('vr-hud', {
     const g = this.pc.getContext('2d');
     g.clearRect(0, 0, 640, 72);
     if (!this.label) { this.ptex.needsUpdate = true; return; }
-    g.fillStyle = 'rgba(6,6,8,0.8)'; g.fillRect(0, 0, 640, 72);
-    g.strokeStyle = 'rgba(230,220,210,0.35)'; g.lineWidth = 2; g.strokeRect(1, 1, 638, 70);
-    g.fillStyle = '#b3121a'; g.font = '700 30px Arial'; g.textAlign = 'left'; g.textBaseline = 'middle';
-    g.fillText('GATILHO', 20, 37);
-    g.fillStyle = '#e6dcd2'; g.font = '600 32px Arial';
-    g.fillText(this.label, 170, 37, 450);
+    panel(g, 0, 0, 640, 72);
+    g.fillStyle = '#b3121a'; g.fillRect(12, 12, 150, 48);
+    g.fillStyle = '#fff'; g.font = '700 26px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText('GATILHO', 87, 37);
+    g.fillStyle = '#e6dcd2'; g.font = '600 32px Arial'; g.textAlign = 'left';
+    g.fillText(this.label, 180, 38, 440);
     this.ptex.needsUpdate = true;
   },
 
   draw() {
     const g = this.canvas.getContext('2d'), W = 1024, H = 300, st = DR.state;
     g.clearRect(0, 0, W, H);
-    g.fillStyle = 'rgba(6,6,8,0.78)'; g.fillRect(0, 0, W, H);
-    g.strokeStyle = 'rgba(230,220,210,0.25)'; g.lineWidth = 3; g.strokeRect(2, 2, W - 4, H - 4);
+    panel(g, 0, 0, W, H);
     if (st.phase === 'placing') {
       const d = this.placing || { count: 0, min: 8, text: '' };
       g.fillStyle = '#e6dcd2'; g.font = '700 40px Arial'; g.textAlign = 'left';
@@ -73,15 +72,32 @@ AFRAME.registerComponent('vr-hud', {
     }
     const m = DR.ui.hudModel();
     if (!m) return;
-    g.textAlign = 'left'; g.fillStyle = '#b3121a'; g.font = '700 30px Arial';
-    g.fillText(m.title, 28, 48);
-    g.textAlign = 'right'; g.fillStyle = '#e6dcd2'; g.font = '700 44px Arial';
-    g.fillText(m.found + ' / ' + m.total, W - 28, 52);
-    g.textAlign = 'left'; g.fillStyle = '#9a958f'; g.font = '24px Arial';
-    wrap(g, m.objective, 28, 88, W - 56, 28, 2);
+    const parts = m.title.split(' · ');
+    // cabeçalho: nível, nome e contador de pistas
+    g.textBaseline = 'alphabetic'; g.textAlign = 'left';
+    g.fillStyle = '#b3121a'; g.font = '700 26px Arial'; g.fillText((parts[0] || '').toUpperCase(), 32, 46);
+    g.fillStyle = '#e6dcd2'; g.font = '700 38px Georgia'; g.fillText(parts[1] || '', 32, 92);
+    // pistas encontradas: um círculo por pista, cheio quando encontrada
+    const n = Math.min(m.total, 12), r = 15, gap = 12, w = n * (2 * r) + (n - 1) * gap;
+    let x = W - 32 - w + r;
+    for (let i = 0; i < n; i++, x += 2 * r + gap) {
+      g.beginPath(); g.arc(x, 52, r, 0, Math.PI * 2);
+      if (i < m.found) { g.fillStyle = '#b3121a'; g.fill(); g.strokeStyle = '#ff5a5a'; } else g.strokeStyle = 'rgba(230,220,210,0.45)';
+      g.lineWidth = 3; g.stroke();
+    }
+    g.textAlign = 'right'; g.fillStyle = '#9a958f'; g.font = '600 24px Arial';
+    g.fillText('Pistas  ' + m.found + ' / ' + m.total, W - 32, 100);
+    g.fillStyle = 'rgba(230,220,210,0.18)'; g.fillRect(32, 118, W - 64, 2);
+    // objetivo ou, enquanto dura, a legenda da narrativa
+    g.textAlign = 'left';
     if (this.subtitle) {
-      g.textAlign = 'left'; g.fillStyle = '#e6dcd2'; g.font = 'italic 26px Georgia';
-      wrap(g, this.subtitle, 28, 200, W - 56, 30, 3);
+      g.fillStyle = '#e6dcd2'; g.font = 'italic 30px Georgia';
+      wrap(g, this.subtitle, 32, 164, W - 64, 38, 3);
+    } else {
+      g.fillStyle = '#e6dcd2'; g.font = '30px Arial';
+      wrap(g, m.objective, 32, 164, W - 64, 38, 2);
+      g.fillStyle = '#7d7a76'; g.font = '600 22px Arial';
+      g.fillText('A  dica        Y  livro de notas        X  menu', 32, 270);
     }
     this.tex.needsUpdate = true;
   },
@@ -95,4 +111,10 @@ function wrap(g, text, x, y, maxW, lh, maxLines) {
     else line = test;
   }
   if (n < maxLines) g.fillText(line, x, y + n * lh);
+}
+
+function panel(g, x, y, w, h) {
+  g.beginPath(); g.roundRect(x + 2, y + 2, w - 4, h - 4, 18);
+  g.fillStyle = 'rgba(8,8,10,0.86)'; g.fill();
+  g.strokeStyle = 'rgba(179,18,26,0.7)'; g.lineWidth = 3; g.stroke();
 }
