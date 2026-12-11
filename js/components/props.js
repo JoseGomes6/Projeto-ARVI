@@ -233,6 +233,66 @@
       return el;
     },
 
+    /** Teclado na parede, ao lado da porta: pequeno e todo à vista. Cada tecla é um botão 3D que se aponta com a
+     *  lanterna e se carrega com o gatilho; não abre nenhum ecrã. */
+    wallKeypad(door, cfg) {
+      const root = document.createElement('a-entity');
+      const n = new THREE.Vector3(door.normal.x, 0, door.normal.z).normalize();
+      const tangent = new THREE.Vector3(-n.z, 0, n.x);
+      const pos = door.pos.clone().addScaledVector(tangent, 0.78).addScaledVector(n, 0.02); pos.y = 1.3;
+      const q = new THREE.Quaternion().setFromUnitVectors(Z, n), e = new THREE.Euler().setFromQuaternion(q, 'YXZ');
+      root.setAttribute('position', `${pos.x} ${pos.y} ${pos.z}`);
+      root.setAttribute('rotation', `${THREE.MathUtils.radToDeg(e.x)} ${THREE.MathUtils.radToDeg(e.y)} ${THREE.MathUtils.radToDeg(e.z)}`);
+      const part = (attrs) => { const c = document.createElement('a-entity'); Object.keys(attrs).forEach((k) => c.setAttribute(k, attrs[k])); root.appendChild(c); return c; };
+      part({ position: '0 -0.02 -0.004', 'ui-button': { w: 0.25, h: 0.4, static: true, bg: '#08080a', line: '#7d1218' } });
+      const disp = part({ position: '0 0.14 0.004', 'ui-button': { w: 0.2, h: 0.065, label: '_ _ _ _', size: 0.6, static: true, bg: '#050808', fg: '#d6cbc0', line: '#3a1114' } });
+      let code = '', locked = false;
+      const show = (txt, color) => {
+        disp.setAttribute('ui-button', 'label', txt != null ? txt : code.split('').concat(['_', '_', '_', '_']).slice(0, 4).join(' '));
+        disp.setAttribute('ui-button', 'flash', color || '');
+      };
+      const submit = () => {
+        if (locked) return;
+        if (code.length < 4) { DR.audio.error(); return; }
+        locked = true;
+        if (code === DR.state.code.join('')) {
+          show('ABERTO', '#0d3a1c'); DR.audio.unlock();
+          setTimeout(() => cfg.onSolved(), 1100);
+        } else {
+          show('ERRO', '#4a0d12'); DR.audio.error(); DR.ui.flash('red', 160);
+          DR.bus.emit('torch-flicker', { ms: 500 });
+          setTimeout(() => { code = ''; locked = false; show(); }, 1100);
+        }
+      };
+      const press = (k) => {
+        if (locked) return;
+        if (k === 'C') code = '';
+        else if (k === 'OK') return submit();
+        else if (code.length < 4) code += k;
+        DR.audio.key(); show();
+      };
+      ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'C', '0', 'OK'].forEach((k, i) => {
+        const b = part({
+          position: `${(i % 3 - 1) * 0.068} ${0.065 - Math.floor(i / 3) * 0.068} 0.008`,
+          'ui-button': { w: 0.058, h: 0.058, label: k, size: k.length > 1 ? 0.36 : 0.55, line: k === 'OK' ? '#b3121a' : '#5a5652' },
+          interactable: { label: 'Tecla ' + k },
+        });
+        b.addEventListener('interact', () => press(k));
+      });
+      // teclado do computador: só quando estás perto do teclado
+      const onKey = (ev) => {
+        const cam = document.querySelector('a-scene').camera, c = new THREE.Vector3();
+        cam.getWorldPosition(c);
+        if (c.distanceTo(pos) > 2.2 || DR.state.phase !== 'playing') return;
+        if (/^\d$/.test(ev.key)) press(ev.key); else if (ev.key === 'back') { code = code.slice(0, -1); show(); } else if (ev.key === 'enter') submit();
+      };
+      DR.bus.on('key', onKey);
+      root.addEventListener('keypad-removed', () => DR.bus.off('key', onKey));
+      root.clueInfo = null; root.isKeypad = true;
+      this.container().appendChild(root);
+      return root;
+    },
+
     /** Estação (teclado / mesa de montagem / altar). */
     terminal(surface, cfg) {
       const el = document.createElement('a-entity');
@@ -284,6 +344,6 @@
       return el;
     },
 
-    remove(el) { if (el && el.parentNode) el.parentNode.removeChild(el); },
+    remove(el) { if (el && el.isKeypad) el.emit('keypad-removed'); if (el && el.parentNode) el.parentNode.removeChild(el); },
   };
 })();

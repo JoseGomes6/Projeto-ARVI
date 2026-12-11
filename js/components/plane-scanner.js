@@ -23,7 +23,7 @@ AFRAME.registerComponent('plane-scanner', {
     this.active = true;
     this.lastCount = 0; this.lastChange = this.t0;
     DR.state.scanning = true;
-    DR.ui.placing(0, 3, 'Olha devagar à tua volta: paredes, mesas e chão. Os contornos a vermelho são o que o Quest reconheceu. A ou X concluem.', 'A ler a sala…');
+    DR.ui.placing(0, 3, 'Anda e olha devagar à tua volta: paredes, mesas e chão. Os contornos a vermelho são o que o Quest reconheceu. Quando a sala estiver toda lida, A ou X concluem.', 'A ler a sala…');
     return new Promise((resolve) => { this.resolve = resolve; });
   },
 
@@ -80,7 +80,7 @@ AFRAME.registerComponent('plane-scanner', {
     if (n !== this.lastCount) { this.lastCount = n; this.lastChange = now; DR.ui.placing(n, 3, undefined, n ? 'A ler a sala… ' + this.planes.size + ' planos, ' + this.meshes.size + ' malhas.' : 'A ler a sala…'); }
     const elapsed = now - this.t0;
     if (n === 0 && elapsed > 12000) this.done(true);                  // nada detetado: cai para a marcação à mão
-    else if (n >= 3 && elapsed > 9000 && now - this.lastChange > 3500) this.done();   // estabilizou
+    else if (n >= 3 && elapsed > 15000 && now - this.lastChange > 5000) this.done();   // estabilizou
     else if (elapsed > 40000) this.done();
   },
 

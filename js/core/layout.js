@@ -128,8 +128,7 @@
     nearDoor() {
       const d = this.door;
       const tangent = V3(-d.normal.z, 0, d.normal.x);
-      const side = Math.random() < 0.5 ? 1 : -1;
-      const p = d.pos.clone().addScaledVector(tangent, side * 1.05);
+      const p = d.pos.clone().addScaledVector(tangent, -1.15);        // o outro lado da porta fica para o teclado
       p.y = U.rand(1.0, 1.6);
       return surface('wall', p.addScaledVector(d.normal, 0.012), d.normal.clone(), { label: 'perto da porta' });
     }
@@ -260,7 +259,39 @@
     return L;
   }
 
+  /* Os pontos marcados só dizem ONDE há superfície (parede, mesa, chão). As pistas nascem noutros pontos,
+   * sorteados à volta deles e dentro da mesma superfície, para o jogador não saber onde procurar. */
+  function scatter(marked, solids) {
+    const out = [], rc = new THREE.Raycaster(), t1 = V3(0, 0, 0), t2 = V3(0, 0, 0);
+    marked.forEach((a) => {
+      if (a.kind === 'door') return;
+      const n = a.normal.clone().normalize();
+      t1.crossVectors(n, Math.abs(n.y) > 0.9 ? V3(1, 0, 0) : V3(0, 1, 0)).normalize();
+      t2.crossVectors(n, t1).normalize();
+      for (let k = 0, got = 0; k < 14 && got < 3; k++) {
+        const r = U.rand(0.35, 1.0), th = U.rand(0, Math.PI * 2);
+        const p = a.pos.clone().addScaledVector(t1, Math.cos(th) * r).addScaledVector(t2, Math.sin(th) * r);
+        if (marked.some((m) => m.pos.distanceTo(p) < 0.35)) continue;
+        if (Math.abs(n.y) < 0.5 && (p.y < 0.4 || p.y > 2.2)) continue;           // parede: altura útil
+        let np = p, nn = n;
+        if (solids && solids.length) {
+          // confirma que o ponto cai numa superfície real lida do Quest
+          rc.set(p.clone().addScaledVector(n, 0.3), n.clone().negate()); rc.far = 0.7;
+          const h = rc.intersectObjects(solids, false)[0];
+          if (!h || !h.face) continue;
+          nn = h.face.normal.clone().transformDirection(h.object.matrixWorld).normalize();
+          if (nn.dot(n) < 0) nn.negate();
+          np = h.point.clone().addScaledVector(nn, 0.04);
+        }
+        out.push({ pos: np, normal: nn }); got++;
+      }
+    });
+    marked.forEach((a) => { if (a.kind === 'door') out.push(a); });
+    return out;
+  }
+
   DR.layout = {
+    scatter,
     generate(opts) {
       if (opts.anchors && opts.anchors.length) return anchorLayout(opts.anchors, opts);
       return virtualLayout(opts.dims, opts.randomize);

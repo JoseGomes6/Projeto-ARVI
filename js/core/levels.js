@@ -30,11 +30,8 @@
         const pos = order[i];
         track(DR.props.clue(s, { key: 'digit:' + code[pos] + ':' + (pos + 1), size: 0.42, id: 'digit' + pos, group: 'digit', pos, value: code[pos] }));
       });
-      const st = layout.pick(1, { kinds: ['wall'], minDist: 1.4 })[0];
-      stationEl = track(DR.props.terminal(st, {
-        icon: 'keypad', w: 0.32, h: 0.46, label: 'Usar o teclado',
-        onUse: () => DR.panels.keypad(() => DR.levels.complete(1)),
-      }));
+      // o teclado fica na parede, ao lado da porta (as teclas são os próprios botões, sem ecrã novo)
+      stationEl = track(DR.props.wallKeypad(layout.door, { onSolved: () => DR.levels.complete(1) }));
     },
 
     2() {
@@ -155,7 +152,7 @@
         b.object3D.getWorldPosition(v1); return da - v1.distanceTo(v2);
       });
       text = describeDirection(left[0], cam);
-    } else if (stationEl) text = 'Já tens o que precisas. Procura o ' + (st.level === 1 ? 'teclado' : st.level === 2 ? 'puzzle dos cubos' : 'altar') + ' (o LED vermelho a piscar).';
+    } else if (stationEl) text = 'Já tens o que precisas. Procura o ' + (st.level === 1 ? 'teclado, ao lado da porta' : st.level === 2 ? 'puzzle dos cubos' : 'altar') + '.';
     else return;
     lastHint = now;
     DR.audio.hint();

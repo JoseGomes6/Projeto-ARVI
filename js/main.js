@@ -165,9 +165,18 @@
         DR.bus.off('help', onEnd);
         DR.ui.hide('placing');
       }
-      const marked = await placingPhase({ virtual: false, min: 8,
-        text: 'Anda pela sala e marca com o gatilho paredes, mesas e chão, bem espalhados (mínimo 8 pontos). A ou X concluem.' }, headset);
-      let anchors = marked.length >= 6 ? marked.concat(scanned.filter((a) => a.kind === 'door')) : marked.concat(scanned);
+      // com a sala lida chega: nada de marcar com o gatilho. Só se a leitura falhar é que se marca à mão.
+      let anchors;
+      if (scanned.filter((a) => a.kind !== 'door').length >= 12) anchors = scanned;
+      else {
+        DR.ui.toast('A leitura da sala ficou curta. Marca à mão paredes e mesas.', 4000);
+        const marked = await placingPhase({ virtual: false, min: 8,
+          text: 'Anda pela sala e marca com o gatilho paredes, mesas e chão, bem espalhados (mínimo 8 pontos). A ou X concluem.' }, headset);
+        if (marked.length >= 6) {
+          const c = DR.layout.scatter(marked, scene.systems['dr-interaction'].solids);      // as pistas não nascem nos pontos marcados
+          anchors = (c.length >= 10 ? c : c.concat(marked)).concat(scanned.filter((a) => a.kind === 'door'));
+        } else anchors = marked.concat(scanned);
+      }
       if (!anchors.some((a) => a.kind === 'door')) {
         // aponta para a porta verdadeira
         const d = await placingPhase({ virtual: false, single: true, min: 1,
