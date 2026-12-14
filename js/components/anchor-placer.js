@@ -17,7 +17,7 @@ AFRAME.registerComponent('anchor-placer', {
     this.reticle = new THREE.Mesh(
       new THREE.RingGeometry(0.06, 0.08, 40),
       new THREE.MeshBasicMaterial({ color: 0xb3121a, side: THREE.DoubleSide, depthTest: false, transparent: true, opacity: 0.95 }));
-    this.reticle.renderOrder = 999;
+    this.reticle.renderOrder = 10003;
     this.reticle.visible = false;
     this.root.add(this.reticle);
 
@@ -92,7 +92,7 @@ AFRAME.registerComponent('anchor-placer', {
     const mk = new THREE.Group();
     const ring = new THREE.Mesh(new THREE.RingGeometry(0.035, 0.05, 24), new THREE.MeshBasicMaterial({ color: 0xb3121a, side: THREE.DoubleSide }));
     const dot = new THREE.Mesh(new THREE.SphereGeometry(0.012, 10, 10), new THREE.MeshBasicMaterial({ color: 0xff3b3b }));
-    mk.add(ring, dot);
+    mk.add(ring, dot); ring.renderOrder = dot.renderOrder = 10003; ring.material.transparent = dot.material.transparent = true;
     mk.position.copy(this.hit.pos).addScaledVector(this.hit.normal, 0.01);
     mk.quaternion.setFromUnitVectors(this.z, this.hit.normal);
     this.root.add(mk); this.markers.push(mk);

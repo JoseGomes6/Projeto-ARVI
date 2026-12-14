@@ -5,36 +5,36 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
   <meta name="theme-color" content="#000000">
   <title>The Dark Room</title>
-  <link rel="stylesheet" href="css/style.css?v=20261214-r6">
+  <link rel="stylesheet" href="css/style.css?v=20261214-r7">
   <script src="vendor/aframe.min.js"></script>
 
   <!-- núcleo -->
-  <script src="js/core/util.js?v=20261214-r6"></script>
-  <script src="js/core/state.js?v=20261214-r6"></script>
-  <script src="js/core/audio.js?v=20261214-r6"></script>
-  <script src="js/core/textures.js?v=20261214-r6"></script>
-  <script src="js/core/layout.js?v=20261214-r6"></script>
-  <script src="js/core/story.js?v=20261214-r6"></script>
-  <script src="js/core/input.js?v=20261214-r6"></script>
-  <script src="js/core/ui.js?v=20261214-r6"></script>
-  <script src="js/core/book.js?v=20261214-r6"></script>
-  <script src="js/components/wrist-watch.js?v=20261214-r6"></script>
+  <script src="js/core/util.js?v=20261214-r7"></script>
+  <script src="js/core/state.js?v=20261214-r7"></script>
+  <script src="js/core/audio.js?v=20261214-r7"></script>
+  <script src="js/core/textures.js?v=20261214-r7"></script>
+  <script src="js/core/layout.js?v=20261214-r7"></script>
+  <script src="js/core/story.js?v=20261214-r7"></script>
+  <script src="js/core/input.js?v=20261214-r7"></script>
+  <script src="js/core/ui.js?v=20261214-r7"></script>
+  <script src="js/core/book.js?v=20261214-r7"></script>
+  <script src="js/components/wrist-watch.js?v=20261214-r7"></script>
   <!-- componentes A-Frame -->
-  <script src="js/components/lathe.js?v=20261214-r6"></script>
-  <script src="js/components/flashlight.js?v=20261214-r6"></script>
-  <script src="js/components/hidden-clue.js?v=20261214-r6"></script>
-  <script src="js/components/interaction.js?v=20261214-r6"></script>
-  <script src="js/components/dark-veil.js?v=20261214-r6"></script>
-  <script src="js/components/room-builder.js?v=20261214-r6"></script>
-  <script src="js/components/locomotion.js?v=20261214-r6"></script>
-  <script src="js/components/anchor-placer.js?v=20261214-r6"></script>
-  <script src="js/components/plane-scanner.js?v=20261214-r6"></script>
-  <script src="js/components/vr-hud.js?v=20261214-r6"></script>
-  <script src="js/components/ui-button.js?v=20261214-r6"></script>
-  <script src="js/components/props.js?v=20261214-r6"></script>
+  <script src="js/components/lathe.js?v=20261214-r7"></script>
+  <script src="js/components/flashlight.js?v=20261214-r7"></script>
+  <script src="js/components/hidden-clue.js?v=20261214-r7"></script>
+  <script src="js/components/interaction.js?v=20261214-r7"></script>
+  <script src="js/components/dark-veil.js?v=20261214-r7"></script>
+  <script src="js/components/room-builder.js?v=20261214-r7"></script>
+  <script src="js/components/locomotion.js?v=20261214-r7"></script>
+  <script src="js/components/anchor-placer.js?v=20261214-r7"></script>
+  <script src="js/components/plane-scanner.js?v=20261214-r7"></script>
+  <script src="js/components/vr-hud.js?v=20261214-r7"></script>
+  <script src="js/components/ui-button.js?v=20261214-r7"></script>
+  <script src="js/components/props.js?v=20261214-r7"></script>
   <!-- painéis 3D e lógica de níveis -->
-  <script src="js/core/panels.js?v=20261214-r6"></script>
-  <script src="js/core/levels.js?v=20261214-r6"></script>
+  <script src="js/core/panels.js?v=20261214-r7"></script>
+  <script src="js/core/levels.js?v=20261214-r7"></script>
 </head>
 <body>
   <a-scene id="scene"
@@ -82,7 +82,7 @@
               <a-entity id="spot" light="type: spot; color: #ffedd2; intensity: 15; distance: 15; decay: 1.7; angle: 13; penumbra: 1; castShadow: true;
                                          shadowMapWidth: 1024; shadowMapHeight: 1024; shadowBias: -0.0004; shadowCameraNear: 0.08; shadowCameraFar: 15"></a-entity>
 
-              <a-entity id="lamp-model" scale="1.15 1.15 1.15" rotation="0 0 -7">
+              <a-entity id="lamp-model" above-veil scale="1.15 1.15 1.15" rotation="0 0 -7">
                 <!-- corpo torneado em alumínio (peças "lathe": perfil rodado), cabo serrilhado, anel vermelho e tampa -->
                 <a-entity mixin="steel" geometry="primitive: lathe; profile: 0.0272 0, 0.0300 0.004, 0.0302 0.030, 0.0300 0.050, 0.0262 0.057, 0.0215 0.063, 0.0190 0.070, 0.0178 0.082, 0.0176 0.100, 0.0176 0.224, 0.0188 0.229, 0.0200 0.234, 0.0204 0.248, 0.0204 0.262, 0.0192 0.271, 0.0140 0.277, 0.0001 0.2795; segments: 48"></a-entity>
                 <a-entity mixin="steel-light" geometry="primitive: lathe; profile: 0.0240 0.0004, 0.0290 0.0004, 0.0300 0.0030, 0.0300 0.0075, 0.0262 0.0085, 0.0240 0.0060; segments: 40"></a-entity>
@@ -113,7 +113,7 @@
              ao olhar para ele, aparecem por cima os mosaicos com os números já encontrados; no computador fica em
              baixo à esquerda e a tecla N mostra os mosaicos. O comportamento está em js/components/wrist-watch.js. -->
         <a-entity id="watch" wrist-watch>
-          <a-entity id="watch-model">
+          <a-entity id="watch-model" above-veil>
             <!-- correia de borracha (duas metades) e fivela -->
             <a-box mixin="rubber" width="0.026" height="0.0045" depth="0.05" position="0 0 0.034"></a-box>
             <a-box mixin="rubber" width="0.026" height="0.0045" depth="0.05" position="0 0 -0.034"></a-box>
@@ -259,6 +259,6 @@
     </section>
   </div>
 
-  <script src="js/main.js?v=20261214-r6" defer></script>
+  <script src="js/main.js?v=20261214-r7" defer></script>
 </body>
 </html>

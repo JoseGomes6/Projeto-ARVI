@@ -133,7 +133,7 @@ AFRAME.registerComponent('plane-scanner', {
         g.setAttribute('position', new THREE.BufferAttribute(e.verts, 3));
         g.setIndex(new THREE.BufferAttribute(e.idx, 1));
         e.obj = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0xb3121a, wireframe: true, transparent: true, opacity: 0.35, depthTest: false }));
-        e.obj.renderOrder = 998; e.obj.frustumCulled = false; e.obj.matrixAutoUpdate = false;
+        e.obj.renderOrder = 10003; e.obj.frustumCulled = false; e.obj.matrixAutoUpdate = false;
         this.root.add(e.obj);
         this.meshes.set(m, e);
       }
@@ -217,7 +217,7 @@ AFRAME.registerComponent('plane-scanner', {
     const pts = poly.map((q) => new THREE.Vector3(q.x, 0, q.z));
     const g = new THREE.BufferGeometry().setFromPoints(pts);
     const l = new THREE.LineLoop(g, new THREE.LineBasicMaterial({ color: 0xb3121a, transparent: true, opacity: 0.9, depthTest: false }));
-    l.renderOrder = 998;
+    l.renderOrder = 10003;
     return l;
   },
 
