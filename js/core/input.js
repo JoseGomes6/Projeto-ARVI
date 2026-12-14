@@ -25,6 +25,7 @@
           case 'KeyM': DR.bus.emit('mute-toggle'); break;
           case 'KeyN': DR.bus.emit('book'); break;
           case 'KeyG': DR.bus.emit('hint'); break;
+          case 'KeyY': DR.bus.emit('debug-missing'); break;          // DEBUG: pistas que faltam
           case 'KeyQ': case 'KeyX': DR.bus.emit('cancel'); break;
           case 'KeyH': case 'F1': e.preventDefault(); DR.bus.emit('help'); break;
           case 'Enter': DR.bus.emit('key', { key: 'enter' }); break;
@@ -73,6 +74,7 @@
       }
       if (hl) {
         hl.addEventListener('xbuttondown', () => DR.bus.emit('help'));
+        hl.addEventListener('ybuttondown', () => DR.bus.emit('debug-missing'));   // DEBUG: onde estão as pistas que faltam
       }
     },
   };

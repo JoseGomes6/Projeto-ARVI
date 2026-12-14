@@ -15,7 +15,7 @@ AFRAME.registerComponent('vr-hud', {
     //  - "pc": nome da ação, por cima do objeto que apontas
     this.float = mk(0.9, 0.9 * 300 / 1024, 1024, 300, 10000);
     this.wrist = mk(0.34, 0.34 * 300 / 1024, 1024, 300, 10000);
-    this.sub = mk(0.9, 0.9 * 196 / 1024, 1024, 196, 10002);
+    this.sub = mk(0.9, 0.9 * 292 / 1024, 1024, 292, 10002);
     this.pcn = mk(0.42, 0.047, 640, 72, 10001);
     this.canvas = this.float.canvas; this.tex = this.float.tex; this.mesh = this.float.mesh;
     this.pc = this.pcn.canvas; this.ptex = this.pcn.tex; this.pm = this.pcn.mesh;
@@ -78,7 +78,7 @@ AFRAME.registerComponent('vr-hud', {
   },
 
   drawSub() {
-    const g = this.sub.canvas.getContext('2d'), W = 1024, H = 196;
+    const g = this.sub.canvas.getContext('2d'), W = 1024, H = 292;
     g.clearRect(0, 0, W, H);
     if (this.subtitle) {
       g.font = 'italic 38px Georgia';
@@ -88,7 +88,7 @@ AFRAME.registerComponent('vr-hud', {
       const words = this.subtitle.split(' '), lines = []; let line = '';
       words.forEach((w) => { const t = line ? line + ' ' + w : w; if (g.measureText(t).width > W - 80 && line) { lines.push(line); line = w; } else line = t; });
       lines.push(line);
-      const show = lines.slice(0, 3);
+      const show = lines.slice(0, 5);
       const bh = 40 + show.length * 48, top = (H - bh) / 2;
       g.fillStyle = 'rgba(6,6,8,0.78)'; g.beginPath(); g.roundRect(2, top, W - 4, bh, 22); g.fill();
       g.fillStyle = '#e6dcd2';

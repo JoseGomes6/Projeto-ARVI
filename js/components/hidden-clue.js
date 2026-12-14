@@ -117,3 +117,83 @@ AFRAME.registerComponent('hidden-clue', {
     DR.bus.emit('clue-found', { el: this.el, id: this.data.id, group: this.data.group });
   },
 });
+
+/* DEBUG (botão Y no comando esquerdo, tecla Y no computador): mostra onde estão as pistas que ainda faltam
+ * encontrar neste nível. Cada uma tem uma baliza vermelha (vê-se através de tudo) com o nome e a distância.
+ * Uma mensagem diz quantas faltam e se alguma está tapada por uma superfície real (malha/planos) ou demasiado longe. */
+AFRAME.registerComponent('clue-debug', {
+  init() {
+    this.on = false;
+    this.items = [];
+    this.group = new THREE.Group();
+    this.el.object3D.add(this.group);
+    this.v = new THREE.Vector3(); this.c = new THREE.Vector3();
+    this.rc = new THREE.Raycaster();
+    DR.bus.on('debug-missing', () => { this.on = !this.on; this.rebuild(true); });
+    DR.bus.on('clue-found', () => { if (this.on) setTimeout(() => this.rebuild(false), 0); });
+    DR.bus.on('level-started', () => { if (this.on) setTimeout(() => this.rebuild(true), 600); });
+  },
+
+  clueName(el) {
+    const i = el.clueInfo || {};
+    if (i.group === 'digit') return (i.pos + 1) + '.º número';
+    if (i.group === 'piece') return 'fragmento ' + (i.idx + 1);
+    if (i.group === 'symbol') return 'símbolo ' + ((DR.textures.SYMBOL_NAMES || {})[i.sym] || i.sym);
+    if (i.group === 'relation') return 'ligação ' + i.a + ' → ' + i.b;
+    return i.id || 'pista';
+  },
+
+  label(text) {
+    const c = document.createElement('canvas'); c.width = 512; c.height = 96;
+    const g = c.getContext('2d');
+    g.fillStyle = 'rgba(120,0,6,0.85)'; g.beginPath(); g.roundRect(4, 4, 504, 88, 18); g.fill();
+    g.fillStyle = '#fff'; g.font = '700 40px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 256, 50, 490);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, transparent: true }));
+    sp.scale.set(0.42, 0.08, 1); sp.renderOrder = 10007;
+    return sp;
+  },
+
+  rebuild(announce) {
+    while (this.group.children.length) this.group.remove(this.group.children[0]);
+    this.items = [];
+    if (!this.on) { if (announce) DR.ui.toast('Debug das pistas desligado.', 1500); return; }
+    const mat = new THREE.MeshBasicMaterial({ color: 0xff2a2a, depthTest: false, transparent: true, opacity: 0.95 });
+    const missing = [...document.querySelectorAll('#world > a-entity')].filter((el) => el.clueInfo && el.components['hidden-clue'] && !el.components['hidden-clue'].found);
+    const sc = this.el, solids = sc.systems['dr-interaction'].solids;
+    sc.camera.getWorldPosition(this.c);
+    const report = [];
+    missing.forEach((el) => {
+      const ball = new THREE.Mesh(new THREE.SphereGeometry(0.05, 14, 10), mat);
+      const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.5, 6), mat);
+      const nm = this.clueName(el), lab = this.label(nm);
+      ball.renderOrder = stick.renderOrder = 10006;
+      this.group.add(ball, stick, lab);
+      this.items.push({ el, ball, stick, lab });
+      // diagnóstico: distância e se há alguma superfície real entre ti e a pista
+      el.object3D.getWorldPosition(this.v);
+      const dist = this.v.distanceTo(this.c);
+      let blocked = false;
+      if (solids.length) {
+        const dir = this.v.clone().sub(this.c).normalize();
+        this.rc.set(this.c, dir); this.rc.far = Math.max(0.01, dist - 0.08);
+        blocked = this.rc.intersectObjects(solids, false).length > 0;
+      }
+      const kind = el.surface ? el.surface.label || el.surface.kind : '';
+      report.push(nm + ' (' + kind + ', ' + dist.toFixed(1) + ' m' + (blocked ? ', TAPADO' : '') + (dist > (el.components['hidden-clue'].data.range * 0.6) ? ', LONGE' : '') + ')');
+    });
+    this.place();
+    if (announce || report.length) DR.ui.toast(missing.length ? 'Faltam ' + missing.length + ': ' + report.join(' · ') : 'Já encontraste todas as pistas deste nível.', 9000);
+  },
+
+  place() {
+    this.items.forEach((it) => {
+      it.el.object3D.getWorldPosition(this.v);
+      it.ball.position.copy(this.v);
+      it.stick.position.set(this.v.x, this.v.y + 0.28, this.v.z);
+      it.lab.position.set(this.v.x, this.v.y + 0.6, this.v.z);
+    });
+  },
+
+  tick() { if (this.on && this.items.length) this.place(); },
+});

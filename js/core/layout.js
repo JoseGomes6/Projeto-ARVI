@@ -25,7 +25,7 @@
     if (n.y > 0.7) kind = y < 0.45 ? 'floor' : y < 1.35 ? 'table' : 'object';
     else if (n.y < -0.7) kind = 'ceiling';
     if (a.kind) kind = a.kind;
-    return surface(kind, a.pos.clone(), n.clone().normalize(), { real: true, src: a.src });
+    return surface(kind, a.pos.clone(), n.clone().normalize(), { real: true, src: a.src, lift: a.lift });
   }
 
   // paredes: 0 norte(z-) 1 este(x+) 2 sul(z+) 3 oeste(x-); normal aponta para o interior

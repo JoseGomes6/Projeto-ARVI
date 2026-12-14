@@ -221,7 +221,7 @@
       const horiz = Math.abs(surface.normal.y) > 0.6 && surface.kind !== 'ceiling';
       const rot = orientation(surface.normal, surface.kind);
       // superfície real: 1,5 cm à frente do plano detetado, para a pista ficar rente sem se afundar
-      const lift = surface.real ? 0.015 : 0;
+      const lift = surface.real ? (surface.lift != null ? surface.lift : 0.015) : 0;
       el.setAttribute('position', `${surface.pos.x + surface.normal.x * lift} ${surface.pos.y + surface.normal.y * lift} ${surface.pos.z + surface.normal.z * lift}`);
       el.setAttribute('rotation', `${rot.x} ${rot.y} ${rot.z}`);
       el.setAttribute('glyph-plane', { key: cfg.key, size: cfg.size, book: horiz });

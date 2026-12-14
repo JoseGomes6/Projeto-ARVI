@@ -39,8 +39,9 @@ AFRAME.registerComponent('plane-scanner', {
     if (!force) {
       const doors = this.buildAnchors().filter((a) => a.kind === 'door');
       const meshA = this.meshes.size ? this.meshAnchors() : [];
-      if (meshA.length >= 10) { anchors = meshA.concat(doors); this.buildMeshOcclusion(); }
-      else { anchors = this.buildAnchors(); this.buildOcclusion(); }
+      // primeiro as máscaras (a sala sólida), depois só ficam os pontos que se veem de onde o jogador está
+      if (meshA.length >= 10) { this.buildMeshOcclusion(); anchors = this.keepVisible(meshA, 0.04).concat(doors); }
+      else { this.buildOcclusion(); anchors = this.keepVisible(this.buildAnchors(), 0.015); }
     }
     this.clearOutlines();
     this.resolve(anchors);
@@ -197,6 +198,35 @@ AFRAME.registerComponent('plane-scanner', {
       }
     });
     return out;
+  },
+
+  /* Só ficam pontos que se veem do meio da sala: nada atrás do sofá, debaixo da mesa ou dentro de um móvel.
+   * Cada ponto tem de ter linha de vista livre até à posição do jogador (no fim da leitura) ou até ao centro da sala,
+   * à altura dos olhos. lift: quanto a pista fica afastada da superfície (malha com relevo → mais afastada). */
+  keepVisible(list, lift) {
+    const solids = this.el.sceneEl.systems['dr-interaction'].solids;
+    const head = new THREE.Vector3(); this.el.sceneEl.camera.getWorldPosition(head);
+    const pts = list.filter((a) => a.kind !== 'door');
+    const centre = new THREE.Vector3();
+    pts.forEach((a) => centre.add(a.pos)); if (pts.length) centre.divideScalar(pts.length);
+    centre.y = 1.5;
+    const eyes = [head, centre];
+    const rc = new THREE.Raycaster(), o = new THREE.Vector3(), d = new THREE.Vector3();
+    const ok = [], hidden = [];
+    list.forEach((a) => {
+      a.lift = lift;
+      if (a.kind === 'door' || !solids.length) { ok.push(a); return; }
+      o.copy(a.pos).addScaledVector(a.normal, 0.06);
+      const seen = eyes.some((e) => {
+        d.copy(e).sub(o); const dist = d.length(); if (dist < 0.1) return true;
+        rc.set(o, d.divideScalar(dist)); rc.far = dist - 0.05;
+        return rc.intersectObjects(solids, false).length === 0;
+      });
+      (seen ? ok : hidden).push(a);
+    });
+    this.hiddenCount = hidden.length;
+    // se quase nada passar (sala mal lida), não ficar sem pistas: junta os escondidos no fim
+    return ok.filter((a) => a.kind !== 'door').length >= 8 ? ok : ok.concat(hidden);
   },
 
   /* Máscara de profundidade a partir da malha real (esconde pistas atrás de qualquer objeto mapeado). */

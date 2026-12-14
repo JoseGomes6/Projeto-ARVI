@@ -5,36 +5,36 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
   <meta name="theme-color" content="#000000">
   <title>The Dark Room</title>
-  <link rel="stylesheet" href="css/style.css?v=20261214-r8">
+  <link rel="stylesheet" href="css/style.css?v=20261214-r9">
   <script src="vendor/aframe.min.js"></script>
 
   <!-- núcleo -->
-  <script src="js/core/util.js?v=20261214-r8"></script>
-  <script src="js/core/state.js?v=20261214-r8"></script>
-  <script src="js/core/audio.js?v=20261214-r8"></script>
-  <script src="js/core/textures.js?v=20261214-r8"></script>
-  <script src="js/core/layout.js?v=20261214-r8"></script>
-  <script src="js/core/story.js?v=20261214-r8"></script>
-  <script src="js/core/input.js?v=20261214-r8"></script>
-  <script src="js/core/ui.js?v=20261214-r8"></script>
-  <script src="js/core/book.js?v=20261214-r8"></script>
-  <script src="js/components/wrist-watch.js?v=20261214-r8"></script>
+  <script src="js/core/util.js?v=20261214-r9"></script>
+  <script src="js/core/state.js?v=20261214-r9"></script>
+  <script src="js/core/audio.js?v=20261214-r9"></script>
+  <script src="js/core/textures.js?v=20261214-r9"></script>
+  <script src="js/core/layout.js?v=20261214-r9"></script>
+  <script src="js/core/story.js?v=20261214-r9"></script>
+  <script src="js/core/input.js?v=20261214-r9"></script>
+  <script src="js/core/ui.js?v=20261214-r9"></script>
+  <script src="js/core/book.js?v=20261214-r9"></script>
+  <script src="js/components/wrist-watch.js?v=20261214-r9"></script>
   <!-- componentes A-Frame -->
-  <script src="js/components/lathe.js?v=20261214-r8"></script>
-  <script src="js/components/flashlight.js?v=20261214-r8"></script>
-  <script src="js/components/hidden-clue.js?v=20261214-r8"></script>
-  <script src="js/components/interaction.js?v=20261214-r8"></script>
-  <script src="js/components/dark-veil.js?v=20261214-r8"></script>
-  <script src="js/components/room-builder.js?v=20261214-r8"></script>
-  <script src="js/components/locomotion.js?v=20261214-r8"></script>
-  <script src="js/components/anchor-placer.js?v=20261214-r8"></script>
-  <script src="js/components/plane-scanner.js?v=20261214-r8"></script>
-  <script src="js/components/vr-hud.js?v=20261214-r8"></script>
-  <script src="js/components/ui-button.js?v=20261214-r8"></script>
-  <script src="js/components/props.js?v=20261214-r8"></script>
+  <script src="js/components/lathe.js?v=20261214-r9"></script>
+  <script src="js/components/flashlight.js?v=20261214-r9"></script>
+  <script src="js/components/hidden-clue.js?v=20261214-r9"></script>
+  <script src="js/components/interaction.js?v=20261214-r9"></script>
+  <script src="js/components/dark-veil.js?v=20261214-r9"></script>
+  <script src="js/components/room-builder.js?v=20261214-r9"></script>
+  <script src="js/components/locomotion.js?v=20261214-r9"></script>
+  <script src="js/components/anchor-placer.js?v=20261214-r9"></script>
+  <script src="js/components/plane-scanner.js?v=20261214-r9"></script>
+  <script src="js/components/vr-hud.js?v=20261214-r9"></script>
+  <script src="js/components/ui-button.js?v=20261214-r9"></script>
+  <script src="js/components/props.js?v=20261214-r9"></script>
   <!-- painéis 3D e lógica de níveis -->
-  <script src="js/core/panels.js?v=20261214-r8"></script>
-  <script src="js/core/levels.js?v=20261214-r8"></script>
+  <script src="js/core/panels.js?v=20261214-r9"></script>
+  <script src="js/core/levels.js?v=20261214-r9"></script>
 </head>
 <body>
   <a-scene id="scene"
@@ -44,7 +44,7 @@
            loading-screen="enabled: false"
            device-orientation-permission-ui="enabled: true"
            webxr="optionalFeatures: local-floor, bounded-floor, hit-test, plane-detection, mesh-detection, anchors, hand-tracking; overlayElement: #overlay"
-           dark-veil anchor-placer plane-scanner world-anchor>
+           dark-veil anchor-placer plane-scanner world-anchor clue-debug>
     <!-- materiais reutilizáveis (A-Frame: mixins) -->
     <a-assets>
       <canvas id="watch-face-canvas" width="256" height="256"></canvas>
@@ -259,6 +259,6 @@
     </section>
   </div>
 
-  <script src="js/main.js?v=20261214-r8" defer></script>
+  <script src="js/main.js?v=20261214-r9" defer></script>
 </body>
 </html>
