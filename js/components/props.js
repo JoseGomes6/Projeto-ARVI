@@ -295,15 +295,54 @@
       return root;
     },
 
+    /** Instruções do nível escritas a giz na parede (lêem-se às escuras, como giz que brilha). */
+    wallSign(spot, level) {
+      const el = document.createElement('a-entity');
+      const n = spot.normal.clone().setY(0).normalize();
+      el.setAttribute('position', `${spot.pos.x} ${spot.pos.y} ${spot.pos.z}`);
+      el.setAttribute('rotation', `0 ${THREE.MathUtils.radToDeg(Math.atan2(n.x, n.z))} 0`);
+      const c = DR.graffiti.sign(level), tex = DR.textures.texFrom(c);
+      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 1.3 * c.height / c.width),
+        new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0.9, depthWrite: false, toneMapped: false }));
+      mesh.renderOrder = 10002;                           // por cima do véu escuro da RM
+      el.setObject3D('mesh', mesh);
+      DR.graffiti.ready().then(() => {                    // redesenha já com a letra de máquina de escrever carregada
+        const c2 = DR.graffiti.sign(level); c.getContext('2d').clearRect(0, 0, c.width, c.height); c.getContext('2d').drawImage(c2, 0, 0); tex.needsUpdate = true;
+      });
+      el.isSign = true;
+      this.container().appendChild(el);
+      return el;
+    },
+
+    /** Graffiti numa parede: só aparece quando a lanterna lhe toca (material iluminado). */
+    graffitiTag(surface, i) {
+      const el = document.createElement('a-entity');
+      const g = DR.graffiti.tag(i), tex = DR.textures.texFrom(g.canvas);
+      const w = g.w, h = w * g.canvas.height / g.canvas.width;
+      const mat = new THREE.MeshStandardMaterial({ map: tex, transparent: true, depthWrite: false, roughness: 1, metalness: 0, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
+      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
+      mesh.renderOrder = 3;
+      const n = surface.normal.clone().normalize(), lift = surface.lift != null ? Math.min(0.03, surface.lift) : 0.006;
+      const p = surface.pos.clone().addScaledVector(n, lift);
+      const q = new THREE.Quaternion().setFromUnitVectors(Z, n).multiply(new THREE.Quaternion().setFromAxisAngle(Z, U.rand(-0.12, 0.12)));
+      const e = new THREE.Euler().setFromQuaternion(q, 'YXZ');
+      el.setAttribute('position', `${p.x} ${p.y} ${p.z}`);
+      el.setAttribute('rotation', `${THREE.MathUtils.radToDeg(e.x)} ${THREE.MathUtils.radToDeg(e.y)} ${THREE.MathUtils.radToDeg(e.z)}`);
+      el.setObject3D('mesh', mesh);
+      if (surface.src) { el.planeSrc = Object.assign({ lift }, surface.src); DR.bound.clues.push(el); }   // segue o plano real
+      this.container().appendChild(el);
+      return el;
+    },
+
     /** Ponto de parede ao lado da porta (as estações de cada nível ficam sempre aqui). offset: metros para o lado
      *  da porta; y: altura. Encosta à parede verdadeira (sala lida no Quest ou parede virtual) se houver uma ali. */
-    doorSpot(door, offset, y) {
+    doorSpot(door, offset, y, strict) {
       const n0 = new THREE.Vector3(door.normal.x, 0, door.normal.z).normalize();
       const tangent = new THREE.Vector3(-n0.z, 0, n0.x);
       const solids = document.querySelector('a-scene').systems['dr-interaction'].solids;
       let first = null;
       // tenta primeiro um lado da porta; se ali não houver parede (canto da sala), usa o outro lado
-      for (const side of [1, -1]) {
+      for (const side of (strict ? [1] : [1, -1])) {
         const n = n0.clone();
         const pos = door.pos.clone().addScaledVector(tangent, offset * side).addScaledVector(n, 0.02); pos.y = y;
         const spot = { kind: 'wall', pos, normal: n, real: true, label: 'ao lado da porta' };
@@ -316,6 +355,7 @@
           if (hn.lengthSq() > 0.1) { hn.normalize(); if (hn.dot(n) < 0) hn.negate(); n.copy(hn); }
           const lift = h.object.userData && h.object.userData.src ? 0.06 : 0.02;     // as máscaras de RM ficam 4 cm atrás da parede
           pos.copy(h.point).addScaledVector(n, lift); pos.y = y;
+          spot.snapped = true;
           return spot;
         }
       }

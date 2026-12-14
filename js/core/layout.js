@@ -135,8 +135,7 @@
           if (s.kind !== 'wall' || !s.real) return;
           const v = s.pos.clone().sub(d.pos); v.y = 0;
           const dd = v.length();
-          if (dd < 0.7) return;                                   // em cima da porta
-          if (v.dot(tangent) > 0 && dd < 1.4) return;             // lado do teclado
+          if (dd < 2.4) return;                                   // junto à porta ficam o teclado e as instruções na parede
           if (dd < bd) { bd = dd; best = s; }
         });
         if (best && bd < 3.5) {
@@ -144,7 +143,7 @@
           return Object.assign({}, best, { label: 'perto da porta' });
         }
       }
-      const p = d.pos.clone().addScaledVector(tangent, -1.15);        // o outro lado da porta fica para o teclado
+      const p = d.pos.clone().addScaledVector(tangent, -2.6);         // junto à porta ficam o teclado e as instruções
       p.y = U.rand(1.0, 1.6);
       return surface('wall', p.addScaledVector(d.normal, 0.012), d.normal.clone(), { label: 'perto da porta' });
     }

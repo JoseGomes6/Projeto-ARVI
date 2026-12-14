@@ -3,7 +3,7 @@
  * e uma estação (teclado / mesa de montagem / altar). A conclusão de um nível desbloqueia o seguinte. */
 (function () {
   const U = DR.util, S = DR.story;
-  let layout = null, levelEls = [], door = null, stationEl = null, ending = false;
+  let layout = null, levelEls = [], door = null, stationEl = null, ending = false, graffitiEls = [];
   let guideTimer = null, lastProgress = 0, lastHint = -1e9, nextTick = 0;
 
   const track = (el) => { levelEls.push(el); return el; };
@@ -181,6 +181,31 @@
 
   DR.bus.on('hint', () => giveHint(false));
 
+  /** Instruções do nível escritas na parede ao lado da porta, do lado oposto à estação (teclado/cubos/altar). */
+  function placeSign(n) {
+    const d = layout.door, n0 = new THREE.Vector3(d.normal.x, 0, d.normal.z).normalize(), tangent = new THREE.Vector3(-n0.z, 0, n0.x);
+    const st = DR.props.doorSpot(d, n === 2 ? 1.35 : n === 3 ? 0.9 : 0.85, 1.2);
+    const side = Math.sign(st.pos.clone().sub(d.pos).dot(tangent)) || 1;
+    const solids = document.querySelector('a-scene').systems['dr-interaction'].solids;
+    let spot = DR.props.doorSpot(d, -side * 1.5, 1.45, true);
+    if (solids.length && !spot.snapped) spot = DR.props.doorSpot(d, side * (n === 2 ? 2.7 : 2.25), 1.45, true);   // sem parede desse lado: depois da estação
+    return track(DR.props.wallSign(spot, n));
+  }
+
+  /** Graffiti assustadores espalhados pelas paredes (ficam o jogo todo). Longe da porta e afastados entre si. */
+  function buildGraffiti() {
+    graffitiEls.forEach((e) => DR.props.remove(e)); graffitiEls = [];
+    const d = layout.door, chosen = [];
+    const walls = U.shuffle(layout.surfaces.filter((s) => s.kind === 'wall' && s.pos.y > 0.9 && s.pos.y < 2.2 && s.pos.distanceTo(d.pos) > 2.2));
+    for (const w of walls) {
+      if (chosen.length >= 7) break;
+      if (chosen.some((c) => c.pos.distanceTo(w.pos) < 1.5)) continue;
+      chosen.push(w);
+    }
+    const order = U.shuffle([...Array(DR.graffiti.COUNT).keys()]);
+    chosen.forEach((w, i) => graffitiEls.push(DR.props.graffitiTag(w, order[i % order.length])));
+  }
+
   /** Ecrã branco (luz do outro lado da porta) com o título do nível seguinte. Preso à câmara e desenhado por cima
    *  de tudo, por isso funciona igual no computador, em RV e em RM. */
   function whiteout() {
@@ -228,6 +253,7 @@
       DR.bus.on('clue-found', onClue);
       // a porta existe desde o início (fechada, só visível quando iluminada)
       door = DR.props.door(l.door);
+      DR.graffiti.ready().then(() => { if (DR.state.phase === 'playing') buildGraffiti(); });
       DR.ui.say(S.intro);
       if (DR.ui.isHeadset()) DR.ui.say('O comando direito é a lanterna. Aponta a luz e carrega no gatilho para usar. Olha para o telemóvel na mão esquerda para ver as pistas que já encontraste.', { journal: false });
       this.start(1);
@@ -243,10 +269,10 @@
       builders[n]();
       DR.ui.updateHud();
       DR.bus.emit('level-started', n);
-      // introdução do nível (o que procurar e onde usar), depois do cartão de título
-      setTimeout(() => { if (DR.state.level === n && DR.state.phase === 'playing' && !DR.panels.isOpen()) DR.panels.intro(n); }, n > 1 ? 3800 : 1800);
+      // instruções do nível: escritas na parede, ao lado da porta
+      placeSign(n);
       if (n > 1) DR.bus.emit('torch-flicker', { ms: 900 });
-      else DR.ui.toast(S.levels[1].sub, 3500);
+      setTimeout(() => { if (DR.state.level === n && DR.state.phase === 'playing') DR.ui.toast('Lê o que está escrito na parede, ao lado da porta.', 5000); }, n > 1 ? 3800 : 2500);
     },
 
     async complete(n) {
@@ -307,6 +333,7 @@
       levelEls.forEach((e) => DR.props.remove(e)); levelEls = [];
       if (door) DR.props.remove(door);
       door = null;
+      graffitiEls.forEach((e) => DR.props.remove(e)); graffitiEls = [];
       DR.ui.clearSay();
     },
   };
