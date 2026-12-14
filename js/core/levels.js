@@ -54,8 +54,8 @@
         el.addEventListener('interact', () => collectPiece(el));
         track(el);
       });
-      const st = layout.pick(1, { kinds: ['table', 'floor', 'wall'], minDist: 1.4 })[0];
-      stationEl = track(DR.props.cubePuzzle(st, { solution, faces, rots, onSolved: () => DR.levels.complete(2) }));
+      // os cubos ficam numa prateleira na parede, ao lado da porta (como o teclado no nível 1)
+      stationEl = track(DR.props.cubePuzzle(DR.props.doorSpot(layout.door, 1.35, 1.05), { solution, faces, rots, onSolved: () => DR.levels.complete(2) }));
     },
 
     3() {
@@ -72,9 +72,8 @@
       layout.pick(3, { minDist: 1.3 }).forEach((s, i) => {
         track(DR.props.clue(s, { key: 'rel:' + seq[i] + ':' + seq[i + 1], size: 0.6, id: 'rel' + i, group: 'relation', a: seq[i], b: seq[i + 1] }));
       });
-      const st = layout.pick(1, { kinds: ['floor', 'table', 'object'], minDist: 1.4 })[0];
-      // o altar está na sala: escolhem-se os símbolos no próprio altar (sem ecrã novo)
-      stationEl = track(DR.props.altar(st, { onSolved: () => DR.levels.complete(3) }));
+      // o altar fica na parede, ao lado da porta: escolhem-se os símbolos no próprio altar (sem ecrã novo)
+      stationEl = track(DR.props.altar(DR.props.doorSpot(layout.door, 0.9, 1.2), { onSolved: () => DR.levels.complete(3) }));
     },
   };
 
@@ -152,7 +151,7 @@
         b.object3D.getWorldPosition(v1); return da - v1.distanceTo(v2);
       });
       text = describeDirection(left[0], cam);
-    } else if (stationEl) text = 'Já tens o que precisas. Procura o ' + (st.level === 1 ? 'teclado, ao lado da porta' : st.level === 2 ? 'puzzle dos cubos' : 'altar') + '.';
+    } else if (stationEl) text = 'Já tens o que precisas. Procura o ' + (st.level === 1 ? 'teclado' : st.level === 2 ? 'puzzle dos cubos' : 'altar') + ', ao lado da porta.';
     else return;
     lastHint = now;
     DR.audio.hint();
@@ -181,6 +180,39 @@
   }
 
   DR.bus.on('hint', () => giveHint(false));
+
+  /** Ecrã branco (luz do outro lado da porta) com o título do nível seguinte. Preso à câmara e desenhado por cima
+   *  de tudo, por isso funciona igual no computador, em RV e em RM. */
+  function whiteout() {
+    const cam = document.querySelector('a-scene').camera;
+    const sm = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, side: THREE.BackSide, depthTest: false, depthWrite: false, toneMapped: false });
+    const sphere = new THREE.Mesh(new THREE.SphereGeometry(0.5, 24, 16), sm);
+    sphere.renderOrder = 10020;
+    const c = document.createElement('canvas'); c.width = 1024; c.height = 300;
+    const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+    const pm = new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0, depthTest: false, depthWrite: false, toneMapped: false });
+    const plane = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.8 * 300 / 1024), pm);
+    plane.position.set(0, 0, -0.42); plane.renderOrder = 10021;
+    cam.add(sphere); cam.add(plane);
+    const tween = (mat, a, b, ms) => new Promise((res) => {
+      const t0 = performance.now();
+      (function step() { const k = Math.min(1, (performance.now() - t0) / ms); mat.opacity = a + (b - a) * k * k * (3 - 2 * k); if (k < 1) requestAnimationFrame(step); else res(); })();
+    });
+    return {
+      fade: (a, b, ms) => tween(sm, a, b, ms),
+      fadeTitle: (a, b, ms) => tween(pm, a, b, ms),
+      title(t, sub) {
+        const g = c.getContext('2d'); g.clearRect(0, 0, 1024, 300);
+        const parts = t.split(' · ');
+        g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.fillStyle = '#b3121a'; g.font = '700 46px Arial'; g.fillText((parts[0] || '').toUpperCase(), 512, 70);
+        g.fillStyle = '#111'; g.font = '700 96px Georgia'; g.fillText(parts[1] || t, 512, 160);
+        g.fillStyle = '#444'; g.font = 'italic 38px Georgia'; g.fillText(sub || '', 512, 250);
+        tex.needsUpdate = true;
+      },
+      dispose() { cam.remove(sphere); cam.remove(plane); sm.dispose(); pm.dispose(); tex.dispose(); },
+    };
+  }
 
   DR.levels = {
     begin(l) {
@@ -212,13 +244,9 @@
       DR.ui.updateHud();
       DR.bus.emit('level-started', n);
       // introdução do nível (o que procurar e onde usar), depois do cartão de título
-      setTimeout(() => { if (DR.state.level === n && DR.state.phase === 'playing' && !DR.panels.isOpen()) DR.panels.intro(n); }, n > 1 ? 3200 : 1800);
-      if (n > 1) {
-        await DR.ui.titleCard(S.levels[n].title, S.levels[n].sub, 2800);
-        DR.bus.emit('torch-flicker', { ms: 900 });
-      } else {
-        DR.ui.toast(S.levels[1].sub, 3500);
-      }
+      setTimeout(() => { if (DR.state.level === n && DR.state.phase === 'playing' && !DR.panels.isOpen()) DR.panels.intro(n); }, n > 1 ? 3800 : 1800);
+      if (n > 1) DR.bus.emit('torch-flicker', { ms: 900 });
+      else DR.ui.toast(S.levels[1].sub, 3500);
     },
 
     async complete(n) {
@@ -227,11 +255,29 @@
       st.modal = false;
       DR.audio.unlock();
       if (n < DR.config.maxLevel) {
+        // passagem de nível bem visível: a porta abre-se, a luz branca do outro lado enche tudo, aparece o nome
+        // do nível seguinte e a sala volta (com a porta outra vez fechada)
+        ending = true;
+        clearInterval(guideTimer);
         DR.ui.say(S.levels[n].outro);
-        await U.sleep(2600);
-        DR.ui.flash('white', 400);
-        await U.sleep(1500);
+        DR.audio.door();
+        const dc = door && door.components['door-prop'];
+        if (dc) dc.open();
+        await U.sleep(2200);
+        const fx = whiteout();
+        await fx.fade(0, 1, 1100);
+        const next = S.levels[n + 1];
+        fx.title(next.title, next.sub);
+        await fx.fadeTitle(0, 1, 500);
+        // por trás do branco: porta fechada de novo e o nível seguinte montado
+        if (door) DR.props.remove(door);
+        door = DR.props.door(layout.door);
+        ending = false;
         this.start(n + 1);
+        await U.sleep(2000);
+        await fx.fadeTitle(1, 0, 400);
+        await fx.fade(1, 0, 1100);
+        fx.dispose();
         return;
       }
       // final: a porta abre

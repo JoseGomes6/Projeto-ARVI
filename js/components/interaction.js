@@ -53,17 +53,17 @@ AFRAME.registerSystem('dr-interaction', {
   },
 
   tick() {
-    if (!this.active()) { if (this.hover) this.setHover(null); return; }
+    if (!this.active()) { if (this.hover) this.setHover(null); if (this.dot) this.dot.visible = false; return; }
     this.aim(this.o, this.d);
     this.ray.set(this.o, this.d);
     this.ray.far = 7;
     const modal = DR.state.modal;
-    let best = null, bestD = Infinity;
+    let best = null, bestD = Infinity, bestP = null;
     for (const el of this.targets) {
       if (!this.available(el)) continue;
       const hits = this.ray.intersectObject(el.object3D, true);
       if (hits.length) {
-        if (hits[0].distance < bestD) { bestD = hits[0].distance; best = el; }
+        if (hits[0].distance < bestD) { bestD = hits[0].distance; best = el; bestP = hits[0].point; }
       } else if (!modal && el.components['hidden-clue']) {
         // assistência de mira: pistas já reveladas aceitam um pequeno desvio angular
         el.object3D.getWorldPosition(this.tmp);
@@ -79,6 +79,14 @@ AFRAME.registerSystem('dr-interaction', {
       if (s && s.distance < bestD - 0.09) best = null;
     }
     this.setHover(best);
+    // ponto de mira nos botões (teclado, altar, menus): mostra exatamente onde estás a apontar
+    if (!this.dot) {
+      this.dot = new THREE.Mesh(new THREE.SphereGeometry(0.006, 12, 8), new THREE.MeshBasicMaterial({ color: 0xffd08a, depthTest: false, transparent: true, toneMapped: false }));
+      this.dot.renderOrder = 10015; this.el.object3D.add(this.dot);
+    }
+    const onButton = best && bestP && best.components['ui-button'];
+    this.dot.visible = !!onButton;
+    if (onButton) this.dot.position.copy(bestP);
   },
 
   activate() {

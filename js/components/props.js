@@ -289,36 +289,51 @@
           setTimeout(() => { seq.length = 0; locked = false; show(); }, 1200);
         }
       });
+      root.setAttribute('above-veil', '');
       root.isAltar = true;
       this.container().appendChild(root);
       return root;
     },
 
-    /** Teclado na parede, ao lado da porta: pequeno e todo à vista. Cada tecla é um botão 3D que se aponta com a
-     *  lanterna e se carrega com o gatilho; não abre nenhum ecrã. */
-    wallKeypad(door, cfg) {
-      const root = document.createElement('a-entity');
-      const n = new THREE.Vector3(door.normal.x, 0, door.normal.z).normalize();
-      const tangent = new THREE.Vector3(-n.z, 0, n.x);
-      const pos = door.pos.clone().addScaledVector(tangent, 0.78).addScaledVector(n, 0.02); pos.y = 1.3;
-      // encosta o teclado à parede verdadeira (sala lida no Quest ou parede virtual), se houver uma ali
+    /** Ponto de parede ao lado da porta (as estações de cada nível ficam sempre aqui). offset: metros para o lado
+     *  da porta; y: altura. Encosta à parede verdadeira (sala lida no Quest ou parede virtual) se houver uma ali. */
+    doorSpot(door, offset, y) {
+      const n0 = new THREE.Vector3(door.normal.x, 0, door.normal.z).normalize();
+      const tangent = new THREE.Vector3(-n0.z, 0, n0.x);
       const solids = document.querySelector('a-scene').systems['dr-interaction'].solids;
-      if (solids.length) {
+      let first = null;
+      // tenta primeiro um lado da porta; se ali não houver parede (canto da sala), usa o outro lado
+      for (const side of [1, -1]) {
+        const n = n0.clone();
+        const pos = door.pos.clone().addScaledVector(tangent, offset * side).addScaledVector(n, 0.02); pos.y = y;
+        const spot = { kind: 'wall', pos, normal: n, real: true, label: 'ao lado da porta' };
+        if (!first) first = spot;
+        if (!solids.length) return spot;
         const rc = new THREE.Raycaster(pos.clone().addScaledVector(n, 0.6), n.clone().negate(), 0, 1.3);
         const h = rc.intersectObjects(solids, false)[0];
         if (h && h.face) {
           const hn = h.face.normal.clone().transformDirection(h.object.matrixWorld); hn.y = 0;
           if (hn.lengthSq() > 0.1) { hn.normalize(); if (hn.dot(n) < 0) hn.negate(); n.copy(hn); }
           const lift = h.object.userData && h.object.userData.src ? 0.06 : 0.02;     // as máscaras de RM ficam 4 cm atrás da parede
-          pos.copy(h.point).addScaledVector(n, lift); pos.y = 1.3;
+          pos.copy(h.point).addScaledVector(n, lift); pos.y = y;
+          return spot;
         }
       }
+      return first;
+    },
+
+    /** Teclado na parede, ao lado da porta: pequeno e todo à vista. Cada tecla é um botão 3D que se aponta com a
+     *  lanterna e se carrega com o gatilho; não abre nenhum ecrã. */
+    wallKeypad(door, cfg) {
+      const root = document.createElement('a-entity');
+      const spot = this.doorSpot(door, 0.85, 1.3), pos = spot.pos, n = spot.normal;
       const q = new THREE.Quaternion().setFromUnitVectors(Z, n), e = new THREE.Euler().setFromQuaternion(q, 'YXZ');
       root.setAttribute('position', `${pos.x} ${pos.y} ${pos.z}`);
       root.setAttribute('rotation', `${THREE.MathUtils.radToDeg(e.x)} ${THREE.MathUtils.radToDeg(e.y)} ${THREE.MathUtils.radToDeg(e.z)}`);
       const part = (attrs) => { const c = document.createElement('a-entity'); Object.keys(attrs).forEach((k) => c.setAttribute(k, attrs[k])); root.appendChild(c); return c; };
-      part({ position: '0 -0.02 -0.004', 'ui-button': { w: 0.25, h: 0.4, static: true, bg: '#08080a', line: '#7d1218' } });
-      const disp = part({ position: '0 0.14 0.004', 'ui-button': { w: 0.2, h: 0.065, label: '_ _ _ _', size: 0.6, static: true, bg: '#050808', fg: '#d6cbc0', line: '#3a1114' } });
+      root.setAttribute('above-veil', '');                        // teclas retroiluminadas: vê-se às escuras
+      part({ position: '0 -0.03 -0.004', 'ui-button': { w: 0.38, h: 0.6, static: true, bg: '#08080a', line: '#7d1218' } });
+      const disp = part({ position: '0 0.2 0.004', 'ui-button': { w: 0.32, h: 0.1, label: '_ _ _ _', size: 0.62, static: true, bg: '#050808', fg: '#d6cbc0', line: '#3a1114' } });
       let code = '', locked = false;
       const show = (txt, color) => {
         disp.setAttribute('ui-button', 'label', txt != null ? txt : code.split('').concat(['_', '_', '_', '_']).slice(0, 4).join(' '));
@@ -343,11 +358,12 @@
         else if (k === 'OK') return submit();
         else if (code.length < 4) code += k;
         DR.audio.key(); show();
+        if (code.length === 4) setTimeout(submit, 350);           // ao 4.º número verifica sozinho (OK continua a funcionar)
       };
       ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'C', '0', 'OK'].forEach((k, i) => {
         const b = part({
-          position: `${(i % 3 - 1) * 0.068} ${0.065 - Math.floor(i / 3) * 0.068} 0.008`,
-          'ui-button': { w: 0.058, h: 0.058, label: k, size: k.length > 1 ? 0.36 : 0.55, line: k === 'OK' ? '#b3121a' : '#5a5652', depth: 0.016 },
+          position: `${(i % 3 - 1) * 0.105} ${0.09 - Math.floor(i / 3) * 0.1} 0.008`,
+          'ui-button': { w: 0.092, h: 0.085, label: k, size: k.length > 1 ? 0.36 : 0.55, line: k === 'OK' ? '#b3121a' : '#5a5652', depth: 0.018 },
           interactable: { label: 'Tecla ' + k },
         });
         b.addEventListener('interact', () => press(k));

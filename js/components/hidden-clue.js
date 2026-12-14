@@ -24,6 +24,7 @@ AFRAME.registerComponent('hidden-clue', {
     size: { default: 0.3 },         // diâmetro aproximado (m), para o teste angular
     inner: { default: 0.8 },        // fração do cone considerada "luz direta"
     group: { default: '' },
+    reach: { default: 1.5 },        // só se revela com o jogador a menos disto da pista (distância no chão, em metros)
   },
 
   init() {
@@ -52,6 +53,15 @@ AFRAME.registerComponent('hidden-clue', {
 
   remove() { if (this.glim && this.glim.parent) this.glim.parent.remove(this.glim); },
 
+  /** O jogador tem de estar perto da pista (distância medida no chão, por isso também vale para o chão e o teto). */
+  nearPlayer() {
+    if (!this.cp) this.cp = new THREE.Vector3();
+    this.el.sceneEl.camera.getWorldPosition(this.cp);
+    this.el.object3D.getWorldPosition(this.wp);
+    const dx = this.cp.x - this.wp.x, dz = this.cp.z - this.wp.z;
+    return dx * dx + dz * dz <= this.data.reach * this.data.reach;
+  },
+
   glimmer(t) {
     const show = !this.found && window.DR && DR.state.phase === 'playing';
     let a = 0;
@@ -63,7 +73,7 @@ AFRAME.registerComponent('hidden-clue', {
       this.gn.set(0, 0, 1).applyQuaternion(this.wq);
       this.glim.position.addScaledVector(this.gn, 0.03);
       const pulse = 0.5 + 0.5 * Math.sin(t / 700 + this.phase);
-      a = (0.2 + 0.22 * pulse) * (1 - this.r);
+      a = (0.07 + 0.09 * pulse) * (1 - this.r);         // discreto: nota-se no escuro, mas não salta à vista
     }
     this.glim.material.opacity = a;
     this.glim.visible = a > 0.01;
@@ -96,7 +106,7 @@ AFRAME.registerComponent('hidden-clue', {
 
     if (window.DR && DR.debugReveal) {
       k = 1;
-    } else if (beam.on) {
+    } else if (beam.on && this.nearPlayer()) {
       const ar = this.el.sceneEl.is('ar-mode');
       const o = this.el.object3D;
       o.updateWorldMatrix(true, false);
@@ -220,7 +230,7 @@ AFRAME.registerComponent('clue-debug', {
         blocked = this.rc.intersectObjects(solids, false).length > 0;
       }
       const kind = el.surface ? el.surface.label || el.surface.kind : '';
-      report.push(nm + ' (' + kind + ', ' + dist.toFixed(1) + ' m' + (blocked ? ', TAPADO' : '') + (dist > (el.components['hidden-clue'].data.range * 0.6) ? ', LONGE' : '') + ')');
+      report.push(nm + ' (' + kind + ', ' + dist.toFixed(1) + ' m' + (blocked ? ', TAPADO' : '') + (!el.components['hidden-clue'].nearPlayer() ? ', aproxima-te' : '') + ')');
     });
     this.place();
     if (announce || report.length) DR.ui.toast(missing.length ? 'Faltam ' + missing.length + ': ' + report.join(' · ') : 'Já encontraste todas as pistas deste nível.', 9000);
