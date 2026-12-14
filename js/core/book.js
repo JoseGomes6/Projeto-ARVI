@@ -1,123 +1,97 @@
-/* THE DARK ROOM — o livro de notas do jogador.
- * As pistas encontradas já não ficam à vista no ecrã: escrevem-se sozinhas neste livro, que o jogador
- * abre quando quer (tecla N, botão "Livro", ou no Quest o botão Y / menu). O livro só mostra o que foi
- * encontrado, pela ordem em que foi encontrado: juntar as peças continua a ser trabalho do jogador.
- * O livro é um objeto 3D na mão esquerda (js/components/book-hand.js); este módulo guarda as notas e desenha as páginas. */
+/* THE DARK ROOM — notas do jogador, mostradas no relógio do pulso esquerdo.
+ * As pistas encontradas não ficam à vista no ecrã: ficam guardadas no relógio, que o jogador consulta
+ * quando quer (nos óculos: olhar para o pulso esquerdo; no computador: tecla N). O relógio só mostra o
+ * que já foi encontrado, cada número na sua posição; juntar as peças continua a ser trabalho do jogador.
+ * O relógio é um objeto 3D (modelo em HTML, #watch; comportamento em js/components/wrist-watch.js).
+ * Este módulo decide que mosaicos mostrar e desenha-os. (Mantém o nome DR.book: o resto do jogo usa-o.) */
 (function () {
   const DR = window.DR;
-  const W = 640, H = 800;
-  const INK = '#e6dcd2', DIM = '#8d8882', RED = '#b3121a';
-  
+  const INK = '#f2ede6', DIM = '#6f6b66', RED = '#d0242c';
+  const img = (key) => DR.textures.glyph(key).canvas;
+  const two = (n) => String(n).padStart(2, '0');
+  const hhmm = () => { const d = new Date(); return two(d.getHours()) + ':' + two(d.getMinutes()); };
 
-  /** Uma página por nível já alcançado + o diário no fim. */
-  function pages() {
+  /** Mosaicos do nível atual: as 4 posições do código (nível 1), os 4 fragmentos (2) ou símbolos e ligações (3). */
+  function tiles() {
+    const st = DR.state, L = Math.max(1, st.level || 1);
+    const notes = st.notes.filter((n) => n.level === L);
     const out = [];
-    const top = Math.max(1, Math.min(DR.state.level || 1, DR.config.maxLevel));
-    for (let L = 1; L <= top; L++) out.push({ type: 'level', level: L });
-    out.push({ type: 'diary' });
+    if (L === 1) for (let p = 1; p <= 4; p++) { const n = notes.find((k) => k.kind === 'digit' && k.dots === p); out.push({ t: 'digit', pos: p, value: n ? n.value : null }); }
+    else if (L === 2) for (let i = 1; i <= 4; i++) { const n = notes.find((k) => k.kind === 'fragment' && k.dots === i); out.push({ t: 'frag', idx: i, sym: n ? n.sym : null }); }
+    else {
+      const syms = notes.filter((k) => k.kind === 'symbol'), rels = notes.filter((k) => k.kind === 'relation');
+      for (let i = 0; i < 5; i++) out.push({ t: 'sym', sym: syms[i] ? syms[i].sym : null });
+      for (let i = 0; i < 3; i++) out.push({ t: 'rel', a: rels[i] ? rels[i].a : null, b: rels[i] ? rels[i].b : null });
+    }
+    out.push({ t: 'status', found: (st.levelClues && st.levelClues[L]) || 0, total: (st.levelTotals && st.levelTotals[L]) || out.length });
     return out;
   }
 
-  function wrapText(g, text, x, y, maxW, lh, maxLines) {
-    const words = text.split(' '); let line = '', n = 0;
-    for (const w of words) {
-      const t = line ? line + ' ' + w : w;
-      if (g.measureText(t).width > maxW && line) { g.fillText(line, x, y + n * lh); line = w; if (++n >= maxLines) return n; }
-      else line = t;
-    }
-    g.fillText(line, x, y + n * lh);
-    return n + 1;
+  /** Um mosaico arredondado, com relevo e a faixa de cor em baixo (vermelha quando já tem pista). */
+  function tile(g, x, y, s, lit) {
+    const r = s * 0.16;
+    g.fillStyle = 'rgba(0,0,0,0.55)'; g.beginPath(); g.roundRect(x + 3, y + 8, s, s, r); g.fill();             // sombra
+    g.fillStyle = lit ? '#7a1016' : '#2a2a2d'; g.beginPath(); g.roundRect(x, y + 6, s, s, r); g.fill();      // aresta de baixo
+    const grd = g.createLinearGradient(0, y, 0, y + s);
+    grd.addColorStop(0, '#3a3b40'); grd.addColorStop(1, '#1e1f23');
+    g.fillStyle = grd; g.beginPath(); g.roundRect(x, y, s, s, r); g.fill();
+    g.strokeStyle = 'rgba(255,255,255,0.10)'; g.lineWidth = 2; g.stroke();
   }
 
-  const img = (key) => DR.textures.glyph(key).canvas;
-
-  /** Desenha uma nota numa célula (x, y, w, h) — já em coordenadas da página (640×800). */
-  function drawNote(g, n, x, y, w, h) {
-    g.save();
-    g.strokeStyle = 'rgba(230,220,210,0.12)'; g.lineWidth = 1;
-    g.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
-    g.textBaseline = 'middle';
-    const cy = y + h / 2;
-    if (n.kind === 'digit') {
-      g.fillStyle = INK; g.font = '700 54px "Courier New", monospace'; g.textAlign = 'center';
-      g.fillText(String(n.value), x + 40, cy - 2);
-      g.fillStyle = RED;                                                     // traços riscados por baixo do número
-      for (let i = 0; i < n.dots; i++) g.fillRect(x + 90 + i * 16, cy - 20, 5, 40);
-      g.fillStyle = DIM; g.font = 'italic 16px Georgia, serif'; g.textAlign = 'left';
-      g.fillText('número', x + 90, y + h - 14);
-    } else if (n.kind === 'fragment') {
-      g.drawImage(img('frag:' + n.sym + ':' + n.dots), x + 8, y + 8, h - 16, h - 16);
-      g.fillStyle = DIM; g.font = 'italic 16px Georgia, serif'; g.textAlign = 'left';
-      g.fillText('fragmento', x + h, cy);
-    } else if (n.kind === 'symbol') {
-      g.drawImage(img('sym:' + n.sym), x + 8, y + 8, h - 16, h - 16);
-      g.fillStyle = DIM; g.font = 'italic 16px Georgia, serif'; g.textAlign = 'left';
-      g.fillText(DR.textures.SYMBOL_NAMES[n.sym] || '', x + h, cy);
-    } else if (n.kind === 'relation') {
-      const s = h - 28;
-      g.drawImage(img('sym:' + n.a), x + 10, y + 14, s, s);
-      g.fillStyle = RED; g.font = '700 30px Georgia, serif'; g.textAlign = 'center';
-      g.fillText('→', x + w / 2, cy);
-      g.drawImage(img('sym:' + n.b), x + w - 10 - s, y + 14, s, s);
+  function drawTile(g, d, x, y, s) {
+    const known = d.t === 'status' || (d.t === 'digit' ? d.value != null : d.t === 'rel' ? !!d.a : !!d.sym);
+    tile(g, x, y, s, known && d.t !== 'status');
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    const cx = x + s / 2, cy = y + s / 2;
+    if (d.t === 'digit') {
+      g.fillStyle = RED; g.font = `700 ${s * 0.17}px Arial`; g.textAlign = 'left'; g.fillText(d.pos + '.º', x + s * 0.1, y + s * 0.16);
+      g.textAlign = 'center'; g.fillStyle = known ? INK : DIM; g.font = `700 ${s * 0.56}px "Courier New", monospace`;
+      g.fillText(known ? String(d.value) : '?', cx, cy + s * 0.06);
+    } else if (d.t === 'frag') {
+      if (known) g.drawImage(img('sym:' + d.sym), x + s * 0.16, y + s * 0.12, s * 0.68, s * 0.68);
+      else { g.fillStyle = DIM; g.font = `700 ${s * 0.5}px Arial`; g.fillText('?', cx, cy - s * 0.04); }
+      g.fillStyle = known ? INK : DIM; g.font = `600 ${s * 0.13}px Arial`; g.fillText('cubo ' + d.idx, cx, y + s * 0.88);
+    } else if (d.t === 'sym') {
+      if (known) g.drawImage(img('sym:' + d.sym), x + s * 0.12, y + s * 0.12, s * 0.76, s * 0.76);
+      else { g.fillStyle = DIM; g.font = `700 ${s * 0.5}px Arial`; g.fillText('?', cx, cy); }
+    } else if (d.t === 'rel') {
+      if (known) {
+        const q = s * 0.38;
+        g.drawImage(img('sym:' + d.a), x + s * 0.06, cy - q / 2, q, q);
+        g.drawImage(img('sym:' + d.b), x + s * 0.56, cy - q / 2, q, q);
+        g.fillStyle = RED; g.font = `700 ${s * 0.22}px Arial`; g.fillText('→', cx, cy);
+      } else { g.fillStyle = DIM; g.font = `700 ${s * 0.3}px Arial`; g.fillText('? → ?', cx, cy); }
+    } else {                                                     // hora + contagem, como o mosaico do relógio
+      g.fillStyle = INK; g.font = `700 ${s * 0.27}px "Courier New", monospace`; g.fillText(hhmm(), cx, y + s * 0.36);
+      g.fillStyle = RED; g.font = `700 ${s * 0.2}px Arial`; g.fillText(d.found + ' / ' + d.total, cx, y + s * 0.68);
     }
-    g.restore();
   }
 
   DR.book = {
-    pages,
-    latest() { return Math.max(0, pages().length - 2); },
-
-    /** Desenha a página i num canvas de tamanho (w, h), com o desenho pensado para 640×800. */
-    draw(g, w, h, i) {
-      const P = pages(), idx = Math.max(0, Math.min(i, P.length - 1)), pg = P[idx], st = DR.state;
-      g.save();
-      g.setTransform(w / W, 0, 0, h / H, 0, 0);
-      // papel escuro com lombada
-      g.fillStyle = '#16140f'; g.fillRect(0, 0, W, H);
-      g.fillStyle = '#241812'; g.fillRect(0, 0, 44, H);
-      g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(44, 0, 6, H);
-      g.strokeStyle = 'rgba(230,220,210,0.10)'; g.lineWidth = 1;
-      for (let y = 190; y < H - 70; y += 38) { g.beginPath(); g.moveTo(66, y); g.lineTo(W - 28, y); g.stroke(); }
-
-      g.textAlign = 'left'; g.textBaseline = 'alphabetic';
-      if (pg.type === 'level') {
-        const S = DR.story.levels[pg.level];
-        g.fillStyle = INK; g.font = '34px "Special Elite", "Courier New", monospace';
-        g.fillText(S.title.split(' · ')[1] || S.title, 70, 78);
-        g.fillStyle = RED; g.font = '16px "Courier New", monospace';
-        g.fillText(S.title.split(' · ')[0].toUpperCase(), 70, 44);
-        g.fillStyle = DIM; g.font = 'italic 18px Georgia, serif';
-        wrapText(g, S.objective, 70, 112, W - 110, 24, 2);
-        const notes = st.notes.filter((n) => n.level === pg.level);
-        if (!notes.length) {
-          g.fillStyle = DIM; g.font = 'italic 22px Georgia, serif';
-          g.fillText('Ainda não escreveste nada.', 70, 230);
-        } else {
-          const cols = 2, cw = (W - 70 - 28 - 14) / cols, ch = 104;
-          notes.forEach((n, k) => drawNote(g, n, 70 + (k % cols) * (cw + 14), 170 + Math.floor(k / cols) * (ch + 10), cw, ch));
-        }
-      } else {
-        g.fillStyle = INK; g.font = '34px "Special Elite", "Courier New", monospace';
-        g.fillText('Diário', 70, 78);
-        g.fillStyle = RED; g.font = '16px "Courier New", monospace';
-        g.fillText('O QUE ME LEMBRO', 70, 44);
-        const lines = st.journal.slice(-9);
-        g.font = 'italic 20px Georgia, serif';
-        let y = 140;
-        if (!lines.length) { g.fillStyle = DIM; g.fillText('Nada ainda.', 70, y); }
-        lines.forEach((l) => { g.fillStyle = INK; y += 28 * wrapText(g, '– ' + l, 70, y, W - 110, 26, 3) + 8; });
-      }
-      g.fillStyle = DIM; g.font = '15px "Courier New", monospace'; g.textAlign = 'center';
-      g.fillText((idx + 1) + ' / ' + P.length, W / 2 + 20, H - 22);
-      g.restore();
+    tiles,
+    COLS: 3, TILE: 220, GAP: 26,
+    /** Tamanho do canvas para n mosaicos. */
+    size(n) { const rows = Math.ceil(n / this.COLS); return { w: this.COLS * this.TILE + (this.COLS + 1) * this.GAP, h: rows * this.TILE + (rows + 1) * this.GAP + 10 }; },
+    /** Desenha a grelha de mosaicos no canvas (o fundo fica transparente: os mosaicos flutuam). */
+    draw(canvas) {
+      const T = tiles(), sz = this.size(T.length), g = canvas.getContext('2d');
+      if (canvas.width !== sz.w || canvas.height !== sz.h) { canvas.width = sz.w; canvas.height = sz.h; }
+      g.clearRect(0, 0, sz.w, sz.h);
+      T.forEach((d, i) => drawTile(g, d, this.GAP + (i % this.COLS) * (this.TILE + this.GAP), this.GAP + Math.floor(i / this.COLS) * (this.TILE + this.GAP), this.TILE));
+      return sz;
     },
-
-    /* ---- o livro físico (na mão) é o componente book-hand ---- */
-    held() { const e = document.getElementById('book-hand'); return e && e.components['book-hand']; },
+    /** Mostrador do relógio: hora e quantas pistas deste nível já encontraste. */
+    drawFace(canvas) {
+      const g = canvas.getContext('2d'), W = canvas.width, st = DR.state, L = Math.max(1, st.level || 1);
+      g.fillStyle = '#060607'; g.fillRect(0, 0, W, W);
+      g.fillStyle = INK; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.font = `700 ${W * 0.26}px "Courier New", monospace`; g.fillText(hhmm(), W / 2, W * 0.42);
+      const f = (st.levelClues && st.levelClues[L]) || 0, t = (st.levelTotals && st.levelTotals[L]) || 0;
+      g.fillStyle = RED; g.font = `700 ${W * 0.16}px Arial`; g.fillText(t ? f + '/' + t : '', W / 2, W * 0.7);
+    },
+    held() { const e = document.getElementById('watch'); return e && e.components['wrist-watch']; },
     isOpen() { const h = this.held(); return !!(h && h.open); },
     toggle() { const h = this.held(); if (h && DR.state.phase === 'playing') h.toggle(); },
-    init() {
-      DR.bus.on('book', () => this.toggle());
-    },
+    init() { DR.bus.on('book', () => this.toggle()); },
   };
 })();

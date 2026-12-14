@@ -4,33 +4,6 @@
   const scene = $('scene');
   const params = new URLSearchParams(location.search);
   DR.debugReveal = params.has('reveal');             // ?reveal => todas as pistas visíveis (debug)
-  /* Modo de teste: mostra todas as pistas e põe uma baliza vermelha em cada uma (visível através de tudo). */
-  DR.debug = {
-    group: null,
-    toggle() {
-      DR.debugReveal = !DR.debugReveal;
-      const world = document.getElementById('world').object3D;
-      if (this.group) { world.remove(this.group); this.group = null; }
-      if (DR.debugReveal) {
-        this.group = new THREE.Group();
-        const mat = new THREE.MeshBasicMaterial({ color: 0xff2a2a, depthTest: false, transparent: true, opacity: 0.9 });
-        const p = new THREE.Vector3();
-        let n = 0;
-        document.querySelectorAll('#world > a-entity').forEach((el) => {
-          if (!el.clueInfo) return;
-          el.object3D.getWorldPosition(p);
-          const b = new THREE.Mesh(new THREE.SphereGeometry(0.04, 12, 10), mat);
-          b.position.copy(p); b.renderOrder = 9998;
-          const line = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.5, 6), mat);
-          line.position.set(p.x, p.y + 0.27, p.z); line.renderOrder = 9998;
-          this.group.add(b, line); n++;
-        });
-        world.add(this.group);
-        DR.ui.toast('Modo de teste: ' + n + ' pistas visíveis (baliza vermelha). Carrega outra vez para esconder.', 3500);
-      } else DR.ui.toast('Modo de teste desligado.', 1500);
-    },
-  };
-
   const sel = { mode: 'demo', space: 'auto' };      // mode: demo | vr | mr
   const xr = { ar: false, vr: false };
 
@@ -72,7 +45,7 @@
     } catch (e) { /* sem WebXR */ }
     $('vr-status').textContent = xr.vr ? 'Sala virtual aleatória, só com os óculos.' : 'Indisponível neste dispositivo.';
     $('mr-status').textContent = xr.ar ? 'Lê a tua sala real e espalha as pistas por ela.' : 'Indisponível neste dispositivo.';
-    if (xr.ar && !xr.vr) { /* nada a fazer: Quest anuncia ambos */ }
+
     refreshMenu();
   }
 

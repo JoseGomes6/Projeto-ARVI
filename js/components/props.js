@@ -234,6 +234,66 @@
       return el;
     },
 
+    /** Altar do nível 3, dentro da sala: os símbolos estão no próprio altar. Aponta-se a luz a um símbolo e carrega-se no
+     *  gatilho; não abre nenhum ecrã. No chão é um pedestal com o tampo inclinado; numa mesa fica pousado; numa parede fica preso. */
+    altar(surface, cfg) {
+      const root = document.createElement('a-entity');
+      const kind = surface.kind, horiz = Math.abs(surface.normal.y) > 0.5;
+      const pos = surface.pos.clone();
+      let n = surface.normal.clone();
+      if (horiz) {                                   // de pé, virado para o centro da sala
+        n = new THREE.Vector3(-pos.x, 0, -pos.z);
+        if (n.lengthSq() < 0.01) n.set(0, 0, 1);
+        n.normalize();
+      }
+      n.y = 0; if (n.lengthSq() < 0.01) n.set(0, 0, 1); n.normalize();
+      const q = new THREE.Quaternion().setFromUnitVectors(Z, n), e = new THREE.Euler().setFromQuaternion(q, 'YXZ');
+      if (!horiz) pos.y = 1.2;
+      if (kind === 'ceiling') pos.y = 0;
+      root.setAttribute('position', `${pos.x} ${pos.y} ${pos.z}`);
+      root.setAttribute('rotation', `${THREE.MathUtils.radToDeg(e.x)} ${THREE.MathUtils.radToDeg(e.y)} ${THREE.MathUtils.radToDeg(e.z)}`);
+      const mk = (parent, attrs) => { const c = document.createElement('a-entity'); Object.keys(attrs).forEach((k) => c.setAttribute(k, attrs[k])); parent.appendChild(c); return c; };
+      // corpo
+      const onFloor = horiz && (kind === 'floor' || kind === 'ceiling' || pos.y < 0.45);
+      if (onFloor) mk(root, { geometry: 'primitive: box; width: 0.56; height: 0.92; depth: 0.34', position: '0 0.46 -0.17', material: 'color: #2a2826; roughness: 0.95; metalness: 0.05' });
+      else if (horiz) mk(root, { geometry: 'primitive: box; width: 0.56; height: 0.06; depth: 0.3', position: '0 0.03 -0.15', material: 'color: #2a2826; roughness: 0.95' });
+      // tampo com os comandos, inclinado para quem está de pé
+      const panel = mk(root, onFloor ? { position: '0 0.98 -0.02', rotation: '-35 0 0' } : horiz ? { position: '0 0.2 -0.05', rotation: '-25 0 0' } : { position: '0 0 0.012' });
+      mk(panel, { position: '0 0 -0.004', 'ui-button': { w: 0.54, h: 0.6, static: true, bg: '#0a0909', line: '#7d1218' } });
+      mk(panel, { position: '0 0.255 0.002', 'ui-button': { w: 0.4, h: 0.05, label: 'A SEQUÊNCIA', size: 0.55, static: true, bg: '#0a0909', fg: '#b3121a', line: '#0a0909' } });
+      const led = mk(panel, { position: '0.24 0.27 0.01', 'blink-led': '' });
+      const slots = [];
+      for (let i = 0; i < 4; i++) slots.push(mk(panel, { position: `${(i - 1.5) * 0.105} 0.17 0.004`, 'ui-button': { w: 0.09, h: 0.09, label: '_', static: true, bg: '#050808', size: 0.5, line: '#3a1114' } }));
+      const seq = []; let locked = false;
+      const show = (flash) => slots.forEach((b, i) => {
+        b.setAttribute('ui-button', 'img', seq[i] ? 'sym:' + seq[i] : ''); b.setAttribute('ui-button', 'label', seq[i] ? '' : '_'); b.setAttribute('ui-button', 'flash', flash || '');
+      });
+      const btn = (x, y, w, h, props, name, fn) => { const b = mk(panel, { position: `${x} ${y} 0.008`, 'ui-button': Object.assign({ w, h, depth: 0.018 }, props), interactable: { label: name } }); b.addEventListener('interact', fn); return b; };
+      DR.textures.SYMBOLS.forEach((sym, i) => {
+        btn((i % 3 - 1) * 0.15, 0.03 - Math.floor(i / 3) * 0.14, 0.12, 0.12, { img: 'sym:' + sym }, DR.textures.SYMBOL_NAMES[sym] || 'Símbolo', () => {
+          if (locked || seq.length >= 4 || seq.includes(sym)) return;
+          seq.push(sym); DR.audio.key(); show();
+        });
+      });
+      btn(-0.13, -0.235, 0.22, 0.07, { label: 'APAGAR', size: 0.42 }, 'Apagar o último', () => { if (!locked && seq.length) { seq.pop(); DR.audio.click(); show(); } });
+      btn(0.13, -0.235, 0.22, 0.07, { label: 'CONFIRMAR', size: 0.42, line: '#b3121a' }, 'Confirmar a sequência', () => {
+        if (locked) return;
+        if (seq.length < 4) { DR.audio.error(); return; }
+        locked = true;
+        if (seq.every((x, i) => x === DR.state.sequence[i])) {
+          show('#0d3a1c'); DR.audio.unlock();
+          setTimeout(() => cfg.onSolved(), 1300);
+        } else {
+          show('#4a0d12'); DR.audio.error(); DR.audio.scare(); DR.ui.flash('red', 200);
+          DR.bus.emit('torch-flicker', { ms: 900 });
+          setTimeout(() => { seq.length = 0; locked = false; show(); }, 1200);
+        }
+      });
+      root.isAltar = true;
+      this.container().appendChild(root);
+      return root;
+    },
+
     /** Teclado na parede, ao lado da porta: pequeno e todo à vista. Cada tecla é um botão 3D que se aponta com a
      *  lanterna e se carrega com o gatilho; não abre nenhum ecrã. */
     wallKeypad(door, cfg) {
@@ -241,6 +301,18 @@
       const n = new THREE.Vector3(door.normal.x, 0, door.normal.z).normalize();
       const tangent = new THREE.Vector3(-n.z, 0, n.x);
       const pos = door.pos.clone().addScaledVector(tangent, 0.78).addScaledVector(n, 0.02); pos.y = 1.3;
+      // encosta o teclado à parede verdadeira (sala lida no Quest ou parede virtual), se houver uma ali
+      const solids = document.querySelector('a-scene').systems['dr-interaction'].solids;
+      if (solids.length) {
+        const rc = new THREE.Raycaster(pos.clone().addScaledVector(n, 0.6), n.clone().negate(), 0, 1.3);
+        const h = rc.intersectObjects(solids, false)[0];
+        if (h && h.face) {
+          const hn = h.face.normal.clone().transformDirection(h.object.matrixWorld); hn.y = 0;
+          if (hn.lengthSq() > 0.1) { hn.normalize(); if (hn.dot(n) < 0) hn.negate(); n.copy(hn); }
+          const lift = h.object.userData && h.object.userData.src ? 0.06 : 0.02;     // as máscaras de RM ficam 4 cm atrás da parede
+          pos.copy(h.point).addScaledVector(n, lift); pos.y = 1.3;
+        }
+      }
       const q = new THREE.Quaternion().setFromUnitVectors(Z, n), e = new THREE.Euler().setFromQuaternion(q, 'YXZ');
       root.setAttribute('position', `${pos.x} ${pos.y} ${pos.z}`);
       root.setAttribute('rotation', `${THREE.MathUtils.radToDeg(e.x)} ${THREE.MathUtils.radToDeg(e.y)} ${THREE.MathUtils.radToDeg(e.z)}`);
@@ -275,7 +347,7 @@
       ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'C', '0', 'OK'].forEach((k, i) => {
         const b = part({
           position: `${(i % 3 - 1) * 0.068} ${0.065 - Math.floor(i / 3) * 0.068} 0.008`,
-          'ui-button': { w: 0.058, h: 0.058, label: k, size: k.length > 1 ? 0.36 : 0.55, line: k === 'OK' ? '#b3121a' : '#5a5652' },
+          'ui-button': { w: 0.058, h: 0.058, label: k, size: k.length > 1 ? 0.36 : 0.55, line: k === 'OK' ? '#b3121a' : '#5a5652', depth: 0.016 },
           interactable: { label: 'Tecla ' + k },
         });
         b.addEventListener('interact', () => press(k));

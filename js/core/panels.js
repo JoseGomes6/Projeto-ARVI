@@ -18,7 +18,7 @@
   function button(parent, x, y, w, h, props, name, onPress) {
     const b = el(parent, {
       position: `${x} ${y} 0.01`,
-      'ui-button': Object.assign({ w, h }, props),
+      'ui-button': Object.assign({ w, h, depth: 0.028 }, props),       // botões 3D, com volume
       interactable: { label: name || 'Selecionar', modal: true },
     });
     b.addEventListener('interact', onPress);
@@ -26,29 +26,36 @@
   }
   const set = (e, k, v) => e.setAttribute('ui-button', k, v);
 
-  function openRoot(w, h, title, onClose) {
+  function openRoot(w, h, title, onClose, opts) {
+    opts = opts || {};
     DR.panels.close();
     const sc = document.querySelector('a-scene'), cam = sc.camera;
     const o = new THREE.Vector3(), f = new THREE.Vector3();
     cam.getWorldPosition(o); cam.getWorldDirection(f); f.y = 0; f.normalize();
     const root = document.createElement('a-entity');
     const full = new THREE.Vector3(); cam.getWorldDirection(full);
-    const p = o.clone().addScaledVector(f, 0.85); p.y = o.y + THREE.MathUtils.clamp(full.y * 0.85, -0.4, 0.4) - 0.04;
+    const p = o.clone().addScaledVector(f, 0.95); p.y = o.y + THREE.MathUtils.clamp(full.y * 0.95, -0.3, 0.3) - 0.08;
     root.setAttribute('position', `${p.x} ${p.y} ${p.z}`);
     const dir = o.clone().sub(p), pitch = -Math.asin(dir.y / dir.length());
     root.setAttribute('rotation', `${THREE.MathUtils.radToDeg(pitch)} ${THREE.MathUtils.radToDeg(Math.atan2(dir.x, dir.z))} 0`);
+    root.setAttribute('scale', '1.25 1.25 1.25');               // nos óculos, letra e alvos grandes
     document.getElementById('world').appendChild(root);
-    el(root, { position: '0 0 -0.004', 'ui-button': { w, h, static: true, bg: '#08080a', line: '#7d1218' } });
-    label(root, 0, h / 2 - 0.05, w - 0.16, 0.07, title, { size: 0.55, fg: '#b3121a', bg: '#08080a', line: '#08080a' });
-    button(root, w / 2 - 0.045, h / 2 - 0.05, 0.065, 0.065, { label: '✕', size: 0.6 }, 'Fechar', () => DR.panels.close());
+    if (opts.bare) {
+      // só os botões a flutuar, com o título grande por cima (sem placa por trás)
+      label(root, 0, h / 2 - 0.03, w, 0.1, title, { size: 0.78, fg: '#e6dcd2', bg: 'transparent', line: 'transparent' });
+    } else {
+      el(root, { position: '0 0 -0.004', 'ui-button': { w, h, static: true, bg: '#08080a', line: '#7d1218' } });
+      label(root, -0.07, h / 2 - 0.05, w - 0.3, 0.07, title, { size: 0.6, fg: '#e6dcd2', bg: '#08080a', line: '#08080a', align: 'left' });
+      button(root, w / 2 - 0.1, h / 2 - 0.05, 0.16, 0.065, { label: 'Fechar  B', size: 0.42 }, 'Fechar', () => DR.panels.close());
+    }
     DR.state.modal = true;
     DR.audio.click();
     current = { root, onClose, cleanup: [] };
     return root;
   }
 
-  function textBox(root, y, h, text) {
-    return el(root, { position: `0 ${y} 0.004`, 'ui-button': { w: 0.56, h, label: text, wrap: true, fontpx: 24, static: true, bg: '#050506', fg: '#d2cdc6', line: '#2b2a28' } });
+  function textBox(root, y, h, text, w) {
+    return el(root, { position: `0 ${y} 0.004`, 'ui-button': { w: w || 0.56, h, label: text, wrap: true, fontpx: 24, static: true, bg: '#050506', fg: '#d2cdc6', line: '#2b2a28' } });
   }
 
   DR.panels = {
@@ -65,31 +72,32 @@
 
     /* ---------------- menu 3D (headset): os botões do ecrã 2D ---------------- */
     menu() {
-      const root = openRoot(0.62, 0.6, 'Menu', null);
-      const items = [
-        [DR.audio.isMuted() ? 'Som: desligado' : 'Som: ligado', 'Ligar ou desligar o som', (b) => { DR.audio.toggleMute(); set(b, 'label', DR.audio.isMuted() ? 'Som: desligado' : 'Som: ligado'); }],
-        ['Mostrar pistas', 'Só para testar: mostra onde estão as pistas', () => { DR.panels.close(); setTimeout(() => DR.bus.emit('reveal'), 60); }],
-        ['Controlos', 'Ver os botões do comando', () => DR.panels.controls()],
-        ['Continuar', 'Fechar o menu', () => DR.panels.close()],
-      ];
-      items.forEach((it, i) => {
-        const b = button(root, 0, 0.13 - i * 0.12, 0.5, 0.095, { label: it[0], size: 0.42 }, it[1], () => it[2](b));
-      });
+      const root = openRoot(0.7, 0.62, 'MENU', null, { bare: true });
+      const torch = () => document.querySelector('a-scene').systems.torch.comp;
+      const som = () => (DR.audio.isMuted() ? 'Som: desligado' : 'Som: ligado');
+      const luz = () => (torch() && !torch().on ? 'Lanterna: desligada' : 'Lanterna: ligada');
+      const W = 0.32, H = 0.09, X = 0.17;
+      // grelha 2 x 2 e, por baixo, o botão largo para voltar ao jogo
+      button(root, -X, 0.15, W, H, { label: 'Dica', size: 0.4 }, 'Pedir uma dica', () => { DR.panels.close(); setTimeout(() => DR.bus.emit('hint'), 60); });
+      const bs = button(root, X, 0.15, W, H, { label: som(), size: 0.36 }, 'Ligar ou desligar o som', () => { DR.audio.toggleMute(); set(bs, 'label', som()); });
+      const bl = button(root, -X, 0.035, W, H, { label: luz(), size: 0.34 }, 'Ligar ou desligar a lanterna', () => { DR.bus.emit('torch-toggle'); setTimeout(() => set(bl, 'label', luz()), 30); });
+      button(root, X, 0.035, W, H, { label: 'Como jogar', size: 0.4 }, 'Ver os gestos e os botões', () => DR.panels.controls());
+      button(root, 0, -0.11, 0.4, 0.1, { label: 'Voltar ao jogo', size: 0.38, line: '#b3121a' }, 'Fechar o menu', () => DR.panels.close());
+      label(root, 0, -0.22, 0.6, 0.045, 'Aponta a luz e carrega no gatilho · B fecha', { size: 0.55, fg: '#8d8882', bg: 'transparent', line: 'transparent' });
     },
 
     controls() {
-      const root = openRoot(0.64, 0.66, 'Controlos', null);
-      textBox(root, 0.01, 0.46, [
-        'Gatilho: usar o que apontas',
-        'Grip: ligar ou desligar a lanterna',
-        'A: pedir uma dica',
-        'B: fechar o painel / desfazer',
-        'X: abrir este menu',
-        'Apontar a lanterna ao livro: abre-o',
-        'Stick esquerdo: andar',
-        'Stick direito: rodar (VR)',
-      ].join('\n'));
-      button(root, 0, -0.27, 0.3, 0.075, { label: 'Voltar', size: 0.45 }, 'Voltar ao menu', () => DR.panels.menu());
+      const root = openRoot(0.72, 0.7, 'Como jogar', null);
+      textBox(root, 0.0, 0.5, [
+        'Lanterna: aponta o comando direito',
+        'Usar: aponta a luz e carrega no gatilho',
+        'Pistas encontradas: olha para o pulso',
+        '   esquerdo (o relógio mostra-as)',
+        'Dica: A        Fechar: B        Menu: X',
+        'Ligar/desligar a lanterna: grip',
+        'Só em RV: stick esquerdo anda, direito roda',
+      ].join('\n'), 0.66);
+      button(root, 0, -0.29, 0.3, 0.075, { label: 'Voltar', size: 0.45 }, 'Voltar ao menu', () => DR.panels.menu());
     },
 
     /** Fim de jogo dentro do headset (o ecrã 2D não se vê). */

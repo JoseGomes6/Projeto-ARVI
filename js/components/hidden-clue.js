@@ -57,6 +57,7 @@ AFRAME.registerComponent('hidden-clue', {
     if (window.DR && DR.debugReveal) {
       k = 1;
     } else if (beam.on) {
+      const ar = this.el.sceneEl.is('ar-mode');
       const o = this.el.object3D;
       o.updateWorldMatrix(true, false);
       this.wp.setFromMatrixPosition(o.matrixWorld);
@@ -70,23 +71,29 @@ AFRAME.registerComponent('hidden-clue', {
         const sizeAng = Math.atan((this.data.size * 0.5) / dist);
         const half = beam.halfAngle;
         const off = ang - sizeAng;                         // distância angular ao centro do feixe
-        let facing = -this.v.dot(this.nrm);                // a superfície tem de olhar para o jogador
-        if (this.el.surface && this.el.surface.real) facing = Math.abs(facing);   // planos reais: o sentido da normal pode vir invertido
-        if (off < half * this.data.inner && facing > 0.1) {
+        // a pista vê-se de qualquer lado da superfície (planos reais podem vir com a normal invertida)
+        const facing = Math.abs(this.v.dot(this.nrm));
+        // RM: o véu escuro já só deixa ver o que está dentro do feixe, por isso a regra é a mesma: tudo o
+        // que a luz toca revela-se. RV: só o centro do feixe ("luz direta").
+        const inner = ar ? 1.0 : this.data.inner;
+        if (off < half * inner && facing > 0.05) {
           // quanto mais central, mais depressa revela
-          k = 1 - THREE.MathUtils.smoothstep(off, half * 0.25, half * this.data.inner);
-          k = Math.max(k, 0.25) * (1 - THREE.MathUtils.smoothstep(dist, this.data.range * 0.6, this.data.range));
+          k = 1 - THREE.MathUtils.smoothstep(off, half * 0.25, half * inner);
+          k = Math.max(k, ar ? 0.5 : 0.25) * (1 - THREE.MathUtils.smoothstep(dist, this.data.range * 0.6, this.data.range));
           k *= 0.5 + 0.5 * Math.min(1, facing * 2);
-          // oclusão (a cada ~120 ms)
-          this.occTimer -= dt;
-          if (this.occTimer <= 0) {
-            this.occTimer = 0.12;
-            const solids = this.el.sceneEl.systems['dr-interaction'].solids;
-            this.ray.set(beam.origin, this.v);
-            this.ray.far = dist - (this.el.surface && this.el.surface.real ? 0.25 : 0.06);   // planos reais: ignora planos colados à pista
-            this.occluded = solids.length ? this.ray.intersectObjects(solids, false).length > 0 : false;
+          // oclusão: em RV pela sala virtual; em RM não (as máscaras de profundidade já escondem o que está atrás
+          // de paredes e mesas reais, e um plano mal lido não pode impedir a pista de aparecer)
+          if (!ar) {
+            this.occTimer -= dt;
+            if (this.occTimer <= 0) {
+              this.occTimer = 0.12;
+              const solids = this.el.sceneEl.systems['dr-interaction'].solids;
+              this.ray.set(beam.origin, this.v);
+              this.ray.far = dist - 0.06;
+              this.occluded = solids.length ? this.ray.intersectObjects(solids, false).length > 0 : false;
+            }
+            if (this.occluded) k = 0;
           }
-          if (this.occluded) k = 0;
         }
       }
     }

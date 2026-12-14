@@ -18,12 +18,12 @@
       DR.state.code = code;
       DR.state.codeFound = [null, null, null, null];
 
-      // parede, mesa, perto da porta e um objeto: 4 locais bem afastados
+      // parede, mesa, perto da porta e chão ou teto: 4 locais bem afastados, cada um sobre uma superfície
       const spots = [
         layout.pick(1, { kinds: ['wall'] })[0],
         layout.pick(1, { kinds: ['table', 'object'] })[0],
         layout.nearDoor(),
-        layout.pick(1, { kinds: ['floor', 'object', 'table'] })[0],
+        layout.pick(1, { kinds: Math.random() < 0.5 ? ['ceiling', 'floor'] : ['floor', 'ceiling'] })[0],
       ].filter(Boolean);
       // tem de haver sempre os 4 números na sala: se faltar um tipo de superfície, usa outra qualquer
       while (spots.length < 4) { const x = layout.pick(1, { minDist: 0.5 })[0]; if (!x) break; spots.push(x); }
@@ -73,10 +73,8 @@
         track(DR.props.clue(s, { key: 'rel:' + seq[i] + ':' + seq[i + 1], size: 0.6, id: 'rel' + i, group: 'relation', a: seq[i], b: seq[i + 1] }));
       });
       const st = layout.pick(1, { kinds: ['floor', 'table', 'object'], minDist: 1.4 })[0];
-      stationEl = track(DR.props.terminal(st, {
-        icon: 'altar', w: 0.4, h: 0.46, label: 'Usar o altar',
-        onUse: () => DR.panels.symbols(() => DR.levels.complete(3)),
-      }));
+      // o altar está na sala: escolhem-se os símbolos no próprio altar (sem ecrã novo)
+      stationEl = track(DR.props.altar(st, { onSolved: () => DR.levels.complete(3) }));
     },
   };
 
@@ -101,7 +99,7 @@
     if (info.group === 'digit') st.codeFound[info.pos] = info.value;
     else if (info.group === 'symbol') { if (!st.symbolsFound.includes(info.sym)) st.symbolsFound.push(info.sym); }
     else if (info.group === 'relation') st.relationsFound.push({ a: info.a, b: info.b });
-    // o livro escreve sozinho a pista, pela ordem em que foi encontrada
+    // o relógio guarda sozinho a pista (cada número na sua posição)
     if (info.group === 'digit') st.notes.push({ level: lv, kind: 'digit', value: info.value, dots: info.pos + 1 });
     else if (info.group === 'piece') st.notes.push({ level: lv, kind: 'fragment', sym: st.puzzleSolution[info.idx], dots: info.idx + 1 });
     else if (info.group === 'symbol') st.notes.push({ level: lv, kind: 'symbol', sym: info.sym });
@@ -199,7 +197,7 @@
       // a porta existe desde o início (fechada, só visível quando iluminada)
       door = DR.props.door(l.door);
       DR.ui.say(S.intro);
-      if (DR.ui.isHeadset()) DR.ui.say('Gatilho usa. Grip liga a lanterna. A dá uma dica. X abre o menu. Aponta a lanterna ao livro na tua mão esquerda para o abrir.', { journal: false });
+      if (DR.ui.isHeadset()) DR.ui.say('O comando direito é a lanterna. Aponta a luz e carrega no gatilho para usar. Olha para o relógio no pulso esquerdo para ver as pistas que já encontraste.', { journal: false });
       this.start(1);
     },
 

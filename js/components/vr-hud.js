@@ -10,20 +10,17 @@ AFRAME.registerComponent('vr-hud', {
     };
     // Nada fica preso à cabeça:
     //  - "float": instruções e fim de jogo; flutua no espaço e só se reposiciona devagar quando olhas para longe
-    //  - "wrist": estado das pistas, no pulso esquerdo; vê-se quando olhas para a mão
+    //  - as pistas encontradas e a contagem estão no relógio do pulso esquerdo
     //  - "sub": legendas da narrativa, num ponto do espaço à tua frente
     //  - "pc": nome da ação, por cima do objeto que apontas
-    this.float = mk(0.8, 0.8 * 300 / 1024, 1024, 300, 10000);
+    this.float = mk(0.9, 0.9 * 300 / 1024, 1024, 300, 10000);
     this.wrist = mk(0.34, 0.34 * 300 / 1024, 1024, 300, 10000);
-    this.sub = mk(0.8, 0.8 * 170 / 1024, 1024, 170, 10002);
-    this.pcn = mk(0.34, 0.038, 640, 72, 10001);
+    this.sub = mk(0.9, 0.9 * 196 / 1024, 1024, 196, 10002);
+    this.pcn = mk(0.42, 0.047, 640, 72, 10001);
     this.canvas = this.float.canvas; this.tex = this.float.tex; this.mesh = this.float.mesh;
     this.pc = this.pcn.canvas; this.ptex = this.pcn.tex; this.pm = this.pcn.mesh;
     const root = this.el.sceneEl.object3D;
     root.add(this.float.mesh, this.sub.mesh, this.pcn.mesh);
-    this.wrist.mesh.position.set(0, 0.17, 0.0); this.wrist.mesh.rotation.x = -0.9;
-    this.hand = document.getElementById('handL');
-    this.hand.object3D.add(this.wrist.mesh);
     this.label = null; this.placing = null;
     this.subtitle = ''; this.subUntil = 0; this.snapSub = false; this.snapFloat = true;
     this.fade = 0;
@@ -63,22 +60,12 @@ AFRAME.registerComponent('vr-hud', {
     if (this.float.mesh.visible !== big) { this.float.mesh.visible = big; if (big) { this.draw(); this.place(this.float.mesh, 1.1, -0.1, 1); } }
     if (big) this.follow(this.float.mesh, 1.1, -0.1);
 
-    // pulso: aparece quando olhas para a mão esquerda e o livro está fechado
-    let wantWrist = 0;
-    if (on && ph === 'playing' && !DR.book.isOpen()) {
-      const cam = sc.camera; cam.getWorldPosition(this.h); cam.getWorldDirection(this.f);
-      this.hand.object3D.getWorldPosition(this.w); this.w.sub(this.h).normalize();
-      if (this.f.dot(this.w) > 0.86) wantWrist = 1;
-    }
-    this.fade += (wantWrist - this.fade) * 0.2;
-    this.wrist.mesh.visible = this.fade > 0.03;
-    this.wrist.mesh.material.opacity = this.fade;
 
     // legendas da narrativa, no espaço
     const showSub = on && ph !== 'placing' && !!this.subtitle;
     if (showSub && performance.now() > this.subUntil) { this.subtitle = ''; this.draw(); }
     this.sub.mesh.visible = on && ph !== 'placing' && !!this.subtitle;
-    if (this.sub.mesh.visible) { if (this.snapSub) { this.place(this.sub.mesh, 1.2, -0.2, 1); this.snapSub = false; } else this.follow(this.sub.mesh, 1.2, -0.2); }
+    if (this.sub.mesh.visible) { if (this.snapSub) { this.place(this.sub.mesh, 1.4, -0.32, 1); this.snapSub = false; } else this.follow(this.sub.mesh, 1.4, -0.32); }
 
     // nome da ação, por cima do objeto apontado
     const hov = sc.systems['dr-interaction'].hover;
@@ -90,13 +77,21 @@ AFRAME.registerComponent('vr-hud', {
   },
 
   drawSub() {
-    const g = this.sub.canvas.getContext('2d'), W = 1024, H = 170;
+    const g = this.sub.canvas.getContext('2d'), W = 1024, H = 196;
     g.clearRect(0, 0, W, H);
     if (this.subtitle) {
-      panel(g, 0, 0, W, H);
-      g.textBaseline = 'alphabetic'; g.textAlign = 'left';
-      g.fillStyle = '#e6dcd2'; g.font = 'italic 30px Georgia';
-      wrap(g, this.subtitle, 32, 62, W - 64, 40, 3);
+      g.font = 'italic 38px Georgia';
+      g.textBaseline = 'alphabetic'; g.textAlign = 'center';
+      g.fillStyle = '#e6dcd2'; g.font = 'italic 38px Georgia';
+      // até 3 linhas, centradas; o fundo só ocupa as linhas que existem
+      const words = this.subtitle.split(' '), lines = []; let line = '';
+      words.forEach((w) => { const t = line ? line + ' ' + w : w; if (g.measureText(t).width > W - 80 && line) { lines.push(line); line = w; } else line = t; });
+      lines.push(line);
+      const show = lines.slice(0, 3);
+      const bh = 40 + show.length * 48, top = (H - bh) / 2;
+      g.fillStyle = 'rgba(6,6,8,0.78)'; g.beginPath(); g.roundRect(2, top, W - 4, bh, 22); g.fill();
+      g.fillStyle = '#e6dcd2';
+      show.forEach((l, i) => g.fillText(l, W / 2, top + 56 + i * 48));
     }
     this.sub.tex.needsUpdate = true;
   },
@@ -124,13 +119,27 @@ AFRAME.registerComponent('vr-hud', {
     this.tex = tgt.tex;
     if (st.phase === 'placing') {
       const d = this.placing || { count: 0, min: 8, text: '' };
-      g.fillStyle = '#e6dcd2'; g.font = '700 40px Arial'; g.textAlign = 'left';
-      g.fillText(st.scanning ? 'A ler a sala  ' + d.count + ' superfícies' : 'Marcar o espaço  ' + d.count + ' / ' + d.min, 28, 62);
-      g.fillStyle = '#9a958f'; g.font = '24px Arial';
-      g.fillStyle = d.status && /aproximado/.test(d.status) ? '#d98a1a' : '#b3121a'; g.font = '600 24px Arial';
-      wrap(g, d.status || 'Aponta o comando para paredes e mesas.', 28, 106, W - 56, 28, 2);
-      g.fillStyle = '#9a958f'; g.font = '22px Arial';
-      wrap(g, st.scanning ? 'Olha devagar para paredes, mesas e chão. A ou X concluem a leitura.' : 'Gatilho marca. B desfaz. A ou X concluem (pode ser com poucos pontos).', 28, 190, W - 56, 28, 2);
+      const door = !st.scanning && d.min === 1;
+      const title = st.scanning ? 'A ler a sala' : door ? 'Marca a porta' : 'Marca a sala';
+      const say = st.scanning ? 'Olha devagar para as paredes, as mesas e o chão.'
+        : door ? 'Aponta o comando à porta da sala e carrega no gatilho.'
+          : 'Aponta a paredes, mesas e chão e carrega no gatilho.';
+      const count = st.scanning ? d.count + ' superfícies' : d.count + ' / ' + d.min;
+      g.textBaseline = 'alphabetic';
+      g.fillStyle = '#e6dcd2'; g.font = '700 52px Arial'; g.textAlign = 'left'; g.fillText(title, 36, 74);
+      g.fillStyle = '#b3121a'; g.font = '700 40px Arial'; g.textAlign = 'right'; g.fillText(count, W - 36, 72);
+      g.fillStyle = '#d2cdc6'; g.font = '34px Arial'; g.textAlign = 'left';
+      wrap(g, say, 36, 140, W - 72, 40, 2);
+      const keys = st.scanning ? [['A', 'Concluir']] : door ? [['GATILHO', 'Marcar']] : [['GATILHO', 'Marcar'], ['B', 'Desfazer'], ['A', 'Concluir']];
+      let x = 36;
+      g.font = '700 26px Arial';
+      keys.forEach(([k, t]) => {
+        const kw = g.measureText(k).width + 28;
+        g.fillStyle = '#b3121a'; g.beginPath(); g.roundRect(x, 222, kw, 46, 10); g.fill();
+        g.fillStyle = '#fff'; g.textAlign = 'center'; g.fillText(k, x + kw / 2, 255);
+        g.fillStyle = '#d2cdc6'; g.textAlign = 'left'; g.font = '28px Arial'; g.fillText(t, x + kw + 12, 255);
+        x += kw + 12 + g.measureText(t).width + 40; g.font = '700 26px Arial';
+      });
       this.tex.needsUpdate = true; return;
     }
     if (st.phase === 'ended') {

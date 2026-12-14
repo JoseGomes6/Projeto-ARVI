@@ -124,10 +124,26 @@
       return out;
     }
 
-    /** Ponto de parede junto à porta (nível 1: "perto da porta"). */
+    /** Ponto de parede junto à porta (nível 1: "perto da porta"). Numa sala real usa a parede real mais
+     *  próxima da porta (do lado oposto ao teclado), para o número ficar mesmo sobre a parede. */
     nearDoor() {
       const d = this.door;
       const tangent = V3(-d.normal.z, 0, d.normal.x);
+      if (this.source === 'anchors') {
+        let best = null, bd = Infinity;
+        this.pool.forEach((s) => {
+          if (s.kind !== 'wall' || !s.real) return;
+          const v = s.pos.clone().sub(d.pos); v.y = 0;
+          const dd = v.length();
+          if (dd < 0.7) return;                                   // em cima da porta
+          if (v.dot(tangent) > 0 && dd < 1.4) return;             // lado do teclado
+          if (dd < bd) { bd = dd; best = s; }
+        });
+        if (best && bd < 3.5) {
+          this.pool.splice(this.pool.indexOf(best), 1); this.used.push(best);
+          return Object.assign({}, best, { label: 'perto da porta' });
+        }
+      }
       const p = d.pos.clone().addScaledVector(tangent, -1.15);        // o outro lado da porta fica para o teclado
       p.y = U.rand(1.0, 1.6);
       return surface('wall', p.addScaledVector(d.normal, 0.012), d.normal.clone(), { label: 'perto da porta' });

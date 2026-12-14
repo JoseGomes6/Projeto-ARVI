@@ -13,8 +13,6 @@
       const snd = () => { $('btn-sound').textContent = DR.audio.isMuted() ? 'Mudo' : 'Som'; };
       $('btn-sound').addEventListener('click', () => { DR.audio.toggleMute(); snd(); });
       DR.bus.on('mute-toggle', () => { DR.audio.toggleMute(); snd(); this.toast(DR.audio.isMuted() ? 'Som desligado' : 'Som ligado', 1200); });
-      $('btn-reveal').addEventListener('click', () => DR.bus.emit('reveal'));
-      DR.bus.on('reveal', () => DR.debug.toggle());
       // evita que toques na UI sejam interpretados como "select" XR
       document.querySelectorAll('.ui, .ui *, button').forEach((el) => el.addEventListener('beforexrselect', (e) => e.preventDefault()));
       // grão de filme animado
