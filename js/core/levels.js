@@ -30,7 +30,7 @@
       const order = U.shuffle([0, 1, 2, 3]);
       spots.forEach((s, i) => {
         const pos = order[i];
-        track(DR.props.clue(s, { key: 'digit:' + code[pos] + ':' + (pos + 1), size: 0.42, id: 'digit' + pos, group: 'digit', pos, value: code[pos] }));
+        track(DR.props.clue(s, { key: 'digit:' + code[pos] + ':' + (pos + 1), size: 0.55, id: 'digit' + pos, group: 'digit', pos, value: code[pos] }));
       });
       // o teclado fica na parede, ao lado da porta (as teclas são os próprios botões, sem ecrã novo)
       stationEl = track(DR.props.wallKeypad(layout.door, { onSolved: () => DR.levels.complete(1) }));
@@ -99,7 +99,7 @@
     if (info.group === 'digit') st.codeFound[info.pos] = info.value;
     else if (info.group === 'symbol') { if (!st.symbolsFound.includes(info.sym)) st.symbolsFound.push(info.sym); }
     else if (info.group === 'relation') st.relationsFound.push({ a: info.a, b: info.b });
-    // o relógio guarda sozinho a pista (cada número na sua posição)
+    // o telemóvel guarda sozinho a pista (cada número na sua posição)
     if (info.group === 'digit') st.notes.push({ level: lv, kind: 'digit', value: info.value, dots: info.pos + 1 });
     else if (info.group === 'piece') st.notes.push({ level: lv, kind: 'fragment', sym: st.puzzleSolution[info.idx], dots: info.idx + 1 });
     else if (info.group === 'symbol') st.notes.push({ level: lv, kind: 'symbol', sym: info.sym });
@@ -197,7 +197,7 @@
       // a porta existe desde o início (fechada, só visível quando iluminada)
       door = DR.props.door(l.door);
       DR.ui.say(S.intro);
-      if (DR.ui.isHeadset()) DR.ui.say('O comando direito é a lanterna. Aponta a luz e carrega no gatilho para usar. Olha para o relógio no pulso esquerdo para ver as pistas que já encontraste.', { journal: false });
+      if (DR.ui.isHeadset()) DR.ui.say('O comando direito é a lanterna. Aponta a luz e carrega no gatilho para usar. Olha para o telemóvel na mão esquerda para ver as pistas que já encontraste.', { journal: false });
       this.start(1);
     },
 
@@ -211,6 +211,8 @@
       builders[n]();
       DR.ui.updateHud();
       DR.bus.emit('level-started', n);
+      // introdução do nível (o que procurar e onde usar), depois do cartão de título
+      setTimeout(() => { if (DR.state.level === n && DR.state.phase === 'playing' && !DR.panels.isOpen()) DR.panels.intro(n); }, n > 1 ? 3200 : 1800);
       if (n > 1) {
         await DR.ui.titleCard(S.levels[n].title, S.levels[n].sub, 2800);
         DR.bus.emit('torch-flicker', { ms: 900 });

@@ -2,7 +2,7 @@
  * No modo AR a sala real é visível através da câmara. Para criar o "escape room às escuras",
  * uma esfera invertida e quase opaca cobre tudo, exceto onde passa o feixe da lanterna
  * (máscara cónica calculada no shader a partir da geometria do feixe). */
-/* Objetos que têm de se ver mesmo às escuras em RM (relógio, lanterna): são desenhados DEPOIS do véu.
+/* Objetos que têm de se ver mesmo às escuras em RM (telemóvel, lanterna): são desenhados DEPOIS do véu.
  * Uso: <a-entity above-veil>…</a-entity> (aplica-se a todas as malhas lá dentro, incluindo as que carregam depois). */
 AFRAME.registerComponent('above-veil', {
   schema: { order: { default: 10004 } },

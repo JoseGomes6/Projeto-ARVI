@@ -92,13 +92,24 @@
       textBox(root, 0.0, 0.5, [
         'Lanterna: aponta o comando direito',
         'Usar: aponta a luz e carrega no gatilho',
-        'Pistas encontradas: olha para o pulso',
-        '   esquerdo (o relógio mostra-as)',
+        'Pistas encontradas: olha para o telemóvel',
+        '   na mão esquerda (o ecrã mostra-as)',
         'Dica: A        Fechar: B        Menu: X',
         'Ligar/desligar a lanterna: grip',
         'Só em RV: stick esquerdo anda, direito roda',
       ].join('\n'), 0.66);
       button(root, 0, -0.29, 0.3, 0.075, { label: 'Voltar', size: 0.45 }, 'Voltar ao menu', () => DR.panels.menu());
+    },
+
+    /** Introdução de cada nível: o que procurar, como e onde usar. Fecha com o botão Começar (ou B). */
+    intro(n) {
+      const S = DR.story.levels[n];
+      if (!S || !S.howto) return;
+      const parts = S.title.split(' · ');
+      const root = openRoot(0.78, 0.66, parts[1] || S.title, null);
+      label(root, -0.17, 0.33 - 0.09, 0.4, 0.04, (parts[0] || '').toUpperCase(), { size: 0.7, fg: '#b3121a', bg: '#08080a', line: '#08080a', align: 'left' });
+      textBox(root, 0.0, 0.4, S.howto.map((l) => '• ' + l).join('\n'), 0.72);
+      button(root, 0, -0.26, 0.34, 0.085, { label: 'Começar', size: 0.42, line: '#b3121a' }, 'Começar o nível', () => DR.panels.close());
     },
 
     /** Fim de jogo dentro do headset (o ecrã 2D não se vê). */

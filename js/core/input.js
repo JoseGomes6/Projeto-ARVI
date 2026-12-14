@@ -66,7 +66,7 @@
       // Comandos Touch (Quest):
       //   gatilho = usar/marcar · grip = lanterna · A = dica (ou concluir marcação) · B = fechar/desfazer
       //   X = menu 3D (ou concluir marcação) · stick esq. = andar · stick dir. = rodar
-      //   relógio com as pistas: mostra-se ao olhar para o pulso esquerdo (sem botão)
+      //   telemóvel com as pistas: acorda ao olhar para ele, na mão esquerda (sem botão)
       const hr = document.getElementById('handR'), hl = document.getElementById('handL');
       if (hr) {
         hr.addEventListener('abuttondown', () => DR.bus.emit(DR.state.phase === 'placing' ? 'help' : 'hint'));

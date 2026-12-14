@@ -5,36 +5,36 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
   <meta name="theme-color" content="#000000">
   <title>The Dark Room</title>
-  <link rel="stylesheet" href="css/style.css?v=20261214-r9">
+  <link rel="stylesheet" href="css/style.css?v=20261214-r11">
   <script src="vendor/aframe.min.js"></script>
 
   <!-- núcleo -->
-  <script src="js/core/util.js?v=20261214-r9"></script>
-  <script src="js/core/state.js?v=20261214-r9"></script>
-  <script src="js/core/audio.js?v=20261214-r9"></script>
-  <script src="js/core/textures.js?v=20261214-r9"></script>
-  <script src="js/core/layout.js?v=20261214-r9"></script>
-  <script src="js/core/story.js?v=20261214-r9"></script>
-  <script src="js/core/input.js?v=20261214-r9"></script>
-  <script src="js/core/ui.js?v=20261214-r9"></script>
-  <script src="js/core/book.js?v=20261214-r9"></script>
-  <script src="js/components/wrist-watch.js?v=20261214-r9"></script>
+  <script src="js/core/util.js?v=20261214-r11"></script>
+  <script src="js/core/state.js?v=20261214-r11"></script>
+  <script src="js/core/audio.js?v=20261214-r11"></script>
+  <script src="js/core/textures.js?v=20261214-r11"></script>
+  <script src="js/core/layout.js?v=20261214-r11"></script>
+  <script src="js/core/story.js?v=20261214-r11"></script>
+  <script src="js/core/input.js?v=20261214-r11"></script>
+  <script src="js/core/ui.js?v=20261214-r11"></script>
+  <script src="js/core/book.js?v=20261214-r11"></script>
+  <script src="js/components/hand-phone.js?v=20261214-r11"></script>
   <!-- componentes A-Frame -->
-  <script src="js/components/lathe.js?v=20261214-r9"></script>
-  <script src="js/components/flashlight.js?v=20261214-r9"></script>
-  <script src="js/components/hidden-clue.js?v=20261214-r9"></script>
-  <script src="js/components/interaction.js?v=20261214-r9"></script>
-  <script src="js/components/dark-veil.js?v=20261214-r9"></script>
-  <script src="js/components/room-builder.js?v=20261214-r9"></script>
-  <script src="js/components/locomotion.js?v=20261214-r9"></script>
-  <script src="js/components/anchor-placer.js?v=20261214-r9"></script>
-  <script src="js/components/plane-scanner.js?v=20261214-r9"></script>
-  <script src="js/components/vr-hud.js?v=20261214-r9"></script>
-  <script src="js/components/ui-button.js?v=20261214-r9"></script>
-  <script src="js/components/props.js?v=20261214-r9"></script>
+  <script src="js/components/lathe.js?v=20261214-r11"></script>
+  <script src="js/components/flashlight.js?v=20261214-r11"></script>
+  <script src="js/components/hidden-clue.js?v=20261214-r11"></script>
+  <script src="js/components/interaction.js?v=20261214-r11"></script>
+  <script src="js/components/dark-veil.js?v=20261214-r11"></script>
+  <script src="js/components/room-builder.js?v=20261214-r11"></script>
+  <script src="js/components/locomotion.js?v=20261214-r11"></script>
+  <script src="js/components/anchor-placer.js?v=20261214-r11"></script>
+  <script src="js/components/plane-scanner.js?v=20261214-r11"></script>
+  <script src="js/components/vr-hud.js?v=20261214-r11"></script>
+  <script src="js/components/ui-button.js?v=20261214-r11"></script>
+  <script src="js/components/props.js?v=20261214-r11"></script>
   <!-- painéis 3D e lógica de níveis -->
-  <script src="js/core/panels.js?v=20261214-r9"></script>
-  <script src="js/core/levels.js?v=20261214-r9"></script>
+  <script src="js/core/panels.js?v=20261214-r11"></script>
+  <script src="js/core/levels.js?v=20261214-r11"></script>
 </head>
 <body>
   <a-scene id="scene"
@@ -47,7 +47,7 @@
            dark-veil anchor-placer plane-scanner world-anchor clue-debug>
     <!-- materiais reutilizáveis (A-Frame: mixins) -->
     <a-assets>
-      <canvas id="watch-face-canvas" width="256" height="256"></canvas>
+      <canvas id="phone-canvas" width="512" height="1096"></canvas>
       <img id="t-knurl" src="assets/tex/knurl.png">
       <img id="i-halo" src="assets/halo.png">
       <img id="t-leather" src="assets/tex/leather.jpg">
@@ -109,24 +109,25 @@
           </a-entity>
         </a-entity>
 
-        <!-- RELÓGIO DE PULSO (aspeto em HTML). Guarda as pistas encontradas: nos óculos vai no pulso esquerdo e,
-             ao olhar para ele, aparecem por cima os mosaicos com os números já encontrados; no computador fica em
-             baixo à esquerda e a tecla N mostra os mosaicos. O comportamento está em js/components/wrist-watch.js. -->
-        <a-entity id="watch" wrist-watch>
-          <a-entity id="watch-model" above-veil>
-            <!-- correia de borracha (duas metades) e fivela -->
-            <a-box mixin="rubber" width="0.026" height="0.0045" depth="0.05" position="0 0 0.034"></a-box>
-            <a-box mixin="rubber" width="0.026" height="0.0045" depth="0.05" position="0 0 -0.034"></a-box>
-            <a-box mixin="steel" width="0.028" height="0.005" depth="0.004" position="0 0.0005 -0.058"></a-box>
-            <!-- caixa de aço, aro vermelho e coroa -->
-            <a-cylinder mixin="steel-light" radius="0.021" height="0.009" position="0 0.004 0" segments-radial="40"></a-cylinder>
-            <a-torus mixin="red" radius="0.0195" radius-tubular="0.0012" position="0 0.0088 0" rotation="90 0 0" segments-tubular="40"></a-torus>
-            <a-cylinder mixin="steel" radius="0.0025" height="0.005" position="0.0225 0.004 0" rotation="0 0 90"></a-cylinder>
-            <!-- mostrador: hora e pistas deste nível (desenhado pelo JS no canvas #watch-face-canvas) -->
-            <a-circle id="watch-face" radius="0.0175" position="0 0.0089 0" rotation="-90 0 0" segments="40"
-                      material="shader: flat; src: #watch-face-canvas"></a-circle>
-            <!-- luz fraca só para o relógio se ver (alcance curto) -->
-            <a-entity light="type: point; color: #ffe6c4; intensity: 0.08; distance: 0.25; decay: 2" position="0 0.05 0.02"></a-entity>
+        <!-- TELEMÓVEL NA MÃO ESQUERDA (aspeto em HTML). Guarda as pistas encontradas: nos óculos vai no comando esquerdo e,
+             ao olhar para ele, o ecrã acorda e mostra os números já encontrados; no computador fica em baixo à esquerda e a
+             tecla N levanta-o. O ecrã é desenhado pelo JS no canvas #phone-canvas (js/core/book.js). -->
+        <a-entity id="phone" hand-phone>
+          <a-entity id="phone-model" above-veil>
+            <!-- corpo e aro metálico -->
+            <a-box material="color: #121214; roughness: 0.35; metalness: 0.6; emissive: #060607" width="0.074" height="0.152" depth="0.0085"></a-box>
+            <a-box mixin="steel" width="0.0755" height="0.1535" depth="0.006"></a-box>
+            <!-- ecrã -->
+            <a-plane id="phone-screen" width="0.068" height="0.1456" position="0 0 0.00435" material="shader: flat; src: #phone-canvas"></a-plane>
+            <!-- câmara da frente e, atrás, o módulo das câmaras -->
+            <a-circle radius="0.0018" position="0 0.0695 0.0045" material="shader: flat; color: #000"></a-circle>
+            <a-box material="color: #1d1d20; roughness: 0.4; metalness: 0.5" width="0.026" height="0.03" depth="0.003" position="-0.018 0.054 -0.0057"></a-box>
+            <a-circle radius="0.005" position="-0.024 0.061 -0.0073" rotation="0 180 0" material="shader: flat; color: #050507"></a-circle>
+            <a-circle radius="0.005" position="-0.012 0.061 -0.0073" rotation="0 180 0" material="shader: flat; color: #050507"></a-circle>
+            <a-circle radius="0.005" position="-0.018 0.046 -0.0073" rotation="0 180 0" material="shader: flat; color: #050507"></a-circle>
+            <!-- botões laterais -->
+            <a-box mixin="steel" width="0.0015" height="0.02" depth="0.003" position="0.0385 0.03 0"></a-box>
+            <a-box mixin="steel" width="0.0015" height="0.012" depth="0.003" position="-0.0385 0.04 0"></a-box>
           </a-entity>
         </a-entity>
 
@@ -195,8 +196,8 @@
           <ul>
             <li>A lanterna aponta para onde olhas. Só vês uma pista se a luz lhe chegar diretamente.</li>
             <li>Anda pela sala e olha também para cima e para trás.</li>
-            <li>Computador: <kbd>WASD</kbd> anda, <kbd>E</kbd> ou clique usa, <kbd>F</kbd> liga a lanterna, <kbd>Q</kbd> fecha o painel, <kbd>N</kbd> relógio com as pistas, <kbd>H</kbd> ajuda.</li>
-            <li>VR (Quest): o comando direito é a lanterna. Gatilho usa, grip liga a lanterna, A dica, B fecha, X menu. Olha para o pulso esquerdo para ver o relógio com as pistas. Stick esquerdo anda e direito roda.</li>
+            <li>Computador: <kbd>WASD</kbd> anda, <kbd>E</kbd> ou clique usa, <kbd>F</kbd> liga a lanterna, <kbd>Q</kbd> fecha o painel, <kbd>N</kbd> telemóvel com as pistas, <kbd>H</kbd> ajuda.</li>
+            <li>VR (Quest): o comando direito é a lanterna. Gatilho usa, grip liga a lanterna, A dica, B fecha, X menu. Olha para o telemóvel na mão esquerda para ver as pistas. Stick esquerdo anda e direito roda.</li>
             <li>AR: toca nas paredes e mesas para marcar a sala; depois toca para usar.</li>
           </ul>
         </div>
@@ -240,7 +241,7 @@
           <li>Aponta a lanterna: só o que o feixe apanha aparece.</li>
           <li><kbd>E</kbd>, clique ou gatilho: usar o que estás a apontar.</li>
           <li><kbd>F</kbd> liga e desliga a lanterna. A roda do rato fecha ou abre o feixe.</li>
-          <li><kbd>N</kbd> mostra o relógio com as pistas que já encontraste. <kbd>G</kbd> pede uma dica. <kbd>M</kbd> liga ou desliga o som.</li>
+          <li><kbd>N</kbd> mostra o telemóvel com as pistas que já encontraste. <kbd>G</kbd> pede uma dica. <kbd>M</kbd> liga ou desliga o som.</li>
           <li><kbd>Q</kbd> ou botão B: fechar o painel aberto.</li>
         </ul>
         <button class="small primary" data-close="modal-help">Fechar</button>
@@ -259,6 +260,6 @@
     </section>
   </div>
 
-  <script src="js/main.js?v=20261214-r9" defer></script>
+  <script src="js/main.js?v=20261214-r11" defer></script>
 </body>
 </html>

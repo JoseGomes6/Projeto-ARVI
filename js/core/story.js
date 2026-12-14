@@ -13,6 +13,13 @@
         title: 'Nível 1 · O código',
         sub: 'Procura os números com a lanterna.',
         objective: 'Encontra os 4 números e escreve o código no teclado.',
+        howto: [
+          'Há 4 números escondidos nesta sala: numa parede, numa mesa, no chão ou no teto, e perto da porta.',
+          'Procura um brilho ténue no escuro. Aponta-lhe a lanterna: só a luz mostra o número.',
+          'Os riscos vermelhos por baixo dizem a posição: 1 risco é o 1.º número, 2 riscos o 2.º…',
+          'O telemóvel na mão esquerda guarda os números que já encontraste: olha para ele.',
+          'Com os 4, escreve o código no teclado ao lado da porta (aponta a luz e carrega no gatilho).',
+        ],
         clues: [
           'Nota colada à parede: «Dia 1. Entrou por vontade própria.»',
           '«Dia 9. Já não pergunta pela luz.»',
@@ -25,6 +32,12 @@
         title: 'Nível 2 · O puzzle',
         sub: 'Reúne os fragmentos e roda os cubos.',
         objective: 'Recolhe 4 fragmentos escondidos. Cada um mostra o símbolo certo de um cubo. Roda os cubos até acertares.',
+        howto: [
+          'Há 4 fragmentos escondidos. Procura o brilho ténue e ilumina-os com a lanterna.',
+          'Aponta a luz a um fragmento e carrega no gatilho para o recolher.',
+          'Cada fragmento mostra o símbolo certo de um cubo; os riscos dizem qual (cubo 1 a 4).',
+          'Vai ao puzzle dos 4 cubos e roda cada cubo (gatilho) até mostrar o seu símbolo.',
+        ],
         clues: [
           'Um fragmento de fotografia. Alguém riscou um símbolo por cima.',
           'Outro pedaço. Os traços por baixo parecem indicar uma ordem.',
@@ -37,6 +50,12 @@
         title: 'Nível 3 · A verdade',
         sub: 'Observa os símbolos. Descobre quem conduz quem.',
         objective: 'Encontra os símbolos e as setas que os ligam. Introduz a sequência no altar.',
+        howto: [
+          'Há 5 símbolos e 3 setas escondidos. Procura o brilho ténue e ilumina-os.',
+          'Cada seta liga dois símbolos: diz qual vem a seguir a qual.',
+          'Junta as 3 setas para saber a ordem dos 4 símbolos. Um dos 5 não pertence à sequência.',
+          'No altar, toca nos 4 símbolos pela ordem certa e depois em Confirmar.',
+        ],
         clues: [
           'Alguém gravou estes símbolos antes de ti.',
           'Não estão aqui por acaso. Cada um chama o seguinte.',

@@ -3,10 +3,22 @@
  * incide DIRETAMENTE sobre ela: teste do cone (ângulo + tamanho angular do objeto), alcance,
  * orientação da superfície e oclusão (raycast contra a geometria sólida da sala).
  * Quando a luz sai, volta a desvanecer. Ao completar a revelação dispara "clue-found" (1x). */
+/** Textura partilhada do brilho: mancha circular suave. */
+let _glimTex = null;
+function glimmerTexture() {
+  if (_glimTex) return _glimTex;
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const g = c.getContext('2d'), grd = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  grd.addColorStop(0, 'rgba(255,255,255,0.9)'); grd.addColorStop(0.35, 'rgba(255,255,255,0.35)'); grd.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = grd; g.fillRect(0, 0, 128, 128);
+  _glimTex = new THREE.CanvasTexture(c); _glimTex.colorSpace = THREE.SRGBColorSpace;
+  return _glimTex;
+}
+
 AFRAME.registerComponent('hidden-clue', {
   schema: {
     id: { default: '' },
-    revealTime: { default: 1.15 },  // segundos de luz direta até 100%
+    revealTime: { default: 0.8 },   // segundos de luz direta até 100%
     fadeTime: { default: 0.9 },     // segundos até voltar a esconder-se
     range: { default: 11 },
     size: { default: 0.3 },         // diâmetro aproximado (m), para o teste angular
@@ -28,6 +40,33 @@ AFRAME.registerComponent('hidden-clue', {
     this.mats = [];
     this.collect();
     this.apply(0);
+    // brilho ténue: diz ao jogador que há ali qualquer coisa (sem mostrar o quê); apaga-se quando a pista é encontrada
+    this.glim = new THREE.Sprite(new THREE.SpriteMaterial({ map: glimmerTexture(), color: 0xffb070, transparent: true, depthWrite: false, opacity: 0 }));
+    this.glim.renderOrder = 10001;                       // por cima do véu escuro da RM (as máscaras de profundidade ainda o tapam)
+    this.glim.scale.setScalar(this.data.size * 1.8);
+    this.glim.visible = false;
+    this.el.sceneEl.object3D.add(this.glim);
+    this.phase = Math.random() * 6.28;
+    this.gn = new THREE.Vector3();
+  },
+
+  remove() { if (this.glim && this.glim.parent) this.glim.parent.remove(this.glim); },
+
+  glimmer(t) {
+    const show = !this.found && window.DR && DR.state.phase === 'playing';
+    let a = 0;
+    if (show) {
+      const o = this.el.object3D;
+      o.updateWorldMatrix(true, false);
+      this.glim.position.setFromMatrixPosition(o.matrixWorld);
+      o.getWorldQuaternion(this.wq);
+      this.gn.set(0, 0, 1).applyQuaternion(this.wq);
+      this.glim.position.addScaledVector(this.gn, 0.03);
+      const pulse = 0.5 + 0.5 * Math.sin(t / 700 + this.phase);
+      a = (0.2 + 0.22 * pulse) * (1 - this.r);
+    }
+    this.glim.material.opacity = a;
+    this.glim.visible = a > 0.01;
   },
 
   /** Recolhe os materiais que devem desvanecer (marcados com userData.fade). */
@@ -53,6 +92,7 @@ AFRAME.registerComponent('hidden-clue', {
     const dt = Math.min(dtMs, 100) / 1000;
     const beam = this.el.sceneEl.systems.torch.beam;
     let k = 0;
+    this.glimmer(t);
 
     if (window.DR && DR.debugReveal) {
       k = 1;

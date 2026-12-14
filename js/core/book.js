@@ -1,8 +1,8 @@
-/* THE DARK ROOM — notas do jogador, mostradas no relógio do pulso esquerdo.
- * As pistas encontradas não ficam à vista no ecrã: ficam guardadas no relógio, que o jogador consulta
- * quando quer (nos óculos: olhar para o pulso esquerdo; no computador: tecla N). O relógio só mostra o
- * que já foi encontrado, cada número na sua posição; juntar as peças continua a ser trabalho do jogador.
- * O relógio é um objeto 3D (modelo em HTML, #watch; comportamento em js/components/wrist-watch.js).
+/* THE DARK ROOM — notas do jogador, mostradas no ecrã do telemóvel que tem na mão esquerda.
+ * As pistas encontradas não ficam à vista no ecrã do jogo: ficam guardadas no telemóvel, que o jogador consulta
+ * quando quer (nos óculos: olhar para o telemóvel; no computador: tecla N). O telemóvel só mostra o que já foi
+ * encontrado, cada número na sua posição; juntar as peças continua a ser trabalho do jogador.
+ * O telemóvel é um objeto 3D (modelo em HTML, #phone; comportamento em js/components/hand-phone.js).
  * Este módulo decide que mosaicos mostrar e desenha-os. (Mantém o nome DR.book: o resto do jogo usa-o.) */
 (function () {
   const DR = window.DR;
@@ -61,7 +61,7 @@
         g.drawImage(img('sym:' + d.b), x + s * 0.56, cy - q / 2, q, q);
         g.fillStyle = RED; g.font = `700 ${s * 0.22}px Arial`; g.fillText('→', cx, cy);
       } else { g.fillStyle = DIM; g.font = `700 ${s * 0.3}px Arial`; g.fillText('? → ?', cx, cy); }
-    } else {                                                     // hora + contagem, como o mosaico do relógio
+    } else {                                                     // hora + contagem
       g.fillStyle = INK; g.font = `700 ${s * 0.27}px "Courier New", monospace`; g.fillText(hhmm(), cx, y + s * 0.36);
       g.fillStyle = RED; g.font = `700 ${s * 0.2}px Arial`; g.fillText(d.found + ' / ' + d.total, cx, y + s * 0.68);
     }
@@ -80,16 +80,40 @@
       T.forEach((d, i) => drawTile(g, d, this.GAP + (i % this.COLS) * (this.TILE + this.GAP), this.GAP + Math.floor(i / this.COLS) * (this.TILE + this.GAP), this.TILE));
       return sz;
     },
-    /** Mostrador do relógio: hora e quantas pistas deste nível já encontraste. */
-    drawFace(canvas) {
-      const g = canvas.getContext('2d'), W = canvas.width, st = DR.state, L = Math.max(1, st.level || 1);
-      g.fillStyle = '#060607'; g.fillRect(0, 0, W, W);
-      g.fillStyle = INK; g.textAlign = 'center'; g.textBaseline = 'middle';
-      g.font = `700 ${W * 0.26}px "Courier New", monospace`; g.fillText(hhmm(), W / 2, W * 0.42);
+    /** Ecrã do telemóvel (canvas em pé). Acordado: barra de estado, nível, contagem e os mosaicos em 2 colunas.
+     *  A dormir: ecrã bloqueado, só com as horas e a contagem. */
+    drawPhone(canvas, awake) {
+      const g = canvas.getContext('2d'), W = canvas.width, H = canvas.height, st = DR.state, L = Math.max(1, st.level || 1);
       const f = (st.levelClues && st.levelClues[L]) || 0, t = (st.levelTotals && st.levelTotals[L]) || 0;
-      g.fillStyle = RED; g.font = `700 ${W * 0.16}px Arial`; g.fillText(t ? f + '/' + t : '', W / 2, W * 0.7);
+      const grd = g.createLinearGradient(0, 0, 0, H);
+      grd.addColorStop(0, awake ? '#17171b' : '#050506'); grd.addColorStop(1, awake ? '#0b0b0d' : '#020203');
+      g.fillStyle = grd; g.fillRect(0, 0, W, H);
+      g.textBaseline = 'middle';
+      if (!awake) {
+        g.fillStyle = '#d8d2ca'; g.textAlign = 'center';
+        g.font = `300 ${W * 0.26}px Arial`; g.fillText(hhmm(), W / 2, H * 0.3);
+        g.fillStyle = '#8d8882'; g.font = `600 ${W * 0.06}px Arial`; g.fillText('Olha para o ecrã para ver as pistas', W / 2, H * 0.4);
+        if (t) { g.fillStyle = RED; g.font = `700 ${W * 0.09}px Arial`; g.fillText('Pistas ' + f + ' / ' + t, W / 2, H * 0.88); }
+        return;
+      }
+      // barra de estado
+      g.fillStyle = INK; g.textAlign = 'left'; g.font = `700 ${W * 0.055}px Arial`; g.fillText(hhmm(), W * 0.07, H * 0.03);
+      g.fillStyle = '#8d8882'; g.textAlign = 'right'; g.fillText('●●●  ▮', W * 0.93, H * 0.03);
+      // cabeçalho: nível e contagem
+      const S = DR.story.levels[L], parts = S ? S.title.split(' · ') : ['', ''];
+      g.textAlign = 'left'; g.fillStyle = RED; g.font = `700 ${W * 0.05}px Arial`; g.fillText((parts[0] || '').toUpperCase(), W * 0.07, H * 0.075);
+      g.fillStyle = INK; g.font = `700 ${W * 0.085}px Georgia`; g.fillText(parts[1] || '', W * 0.07, H * 0.115);
+      g.textAlign = 'right'; g.fillStyle = RED; g.font = `700 ${W * 0.075}px Arial`; g.fillText(f + ' / ' + t, W * 0.93, H * 0.115);
+      g.fillStyle = 'rgba(255,255,255,0.12)'; g.fillRect(W * 0.07, H * 0.145, W * 0.86, 2);
+      // mosaicos em 2 colunas (sem o mosaico de hora: a hora está na barra de estado)
+      const T = tiles().filter((d) => d.t !== 'status');
+      const cols = 2, gap = W * 0.05, top = H * 0.165, size = Math.min((W - gap * (cols + 1)) / cols, (H - top - gap * 2) / Math.ceil(T.length / cols) - gap);
+      const x0 = (W - (cols * size + (cols - 1) * gap)) / 2;
+      T.forEach((d, i) => drawTile(g, d, x0 + (i % cols) * (size + gap), top + Math.floor(i / cols) * (size + gap), size));
+      // botão "home" desenhado
+      g.fillStyle = 'rgba(255,255,255,0.25)'; g.beginPath(); g.roundRect(W * 0.38, H - H * 0.02 - 6, W * 0.24, 6, 3); g.fill();
     },
-    held() { const e = document.getElementById('watch'); return e && e.components['wrist-watch']; },
+    held() { const e = document.getElementById('phone'); return e && e.components['hand-phone']; },
     isOpen() { const h = this.held(); return !!(h && h.open); },
     toggle() { const h = this.held(); if (h && DR.state.phase === 'playing') h.toggle(); },
     init() { DR.bus.on('book', () => this.toggle()); },

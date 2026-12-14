@@ -10,7 +10,7 @@ AFRAME.registerComponent('vr-hud', {
     };
     // Nada fica preso à cabeça:
     //  - "float": instruções e fim de jogo; flutua no espaço e só se reposiciona devagar quando olhas para longe
-    //  - as pistas encontradas e a contagem estão no relógio do pulso esquerdo
+    //  - as pistas encontradas e a contagem estão no ecrã do telemóvel da mão esquerda
     //  - "sub": legendas da narrativa, num ponto do espaço à tua frente
     //  - "pc": nome da ação, por cima do objeto que apontas
     this.float = mk(0.9, 0.9 * 300 / 1024, 1024, 300, 10000);

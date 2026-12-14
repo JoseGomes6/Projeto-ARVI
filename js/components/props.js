@@ -22,7 +22,7 @@
       const mat = new THREE.MeshBasicMaterial({ map: tex.texture, transparent: true, opacity: 0, depthWrite: false, toneMapped: false });
       mat.userData.fade = 1;
       const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
-      mesh.renderOrder = 4;
+      mesh.renderOrder = 10002;                 // por cima do véu escuro da RM: quando a luz a revela, vê-se sempre
       let z = 0.004;
       if (D.book) {
         const bm = new THREE.MeshStandardMaterial({ color: 0x2b211d, roughness: 0.8, transparent: true, opacity: 0 });
