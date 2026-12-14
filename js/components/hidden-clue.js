@@ -24,7 +24,7 @@ AFRAME.registerComponent('hidden-clue', {
     size: { default: 0.3 },         // diâmetro aproximado (m), para o teste angular
     inner: { default: 0.8 },        // fração do cone considerada "luz direta"
     group: { default: '' },
-    reach: { default: 1.5 },        // só se revela com o jogador a menos disto da pista (distância no chão, em metros)
+    reach: { default: 2.5 },        // só se revela com o jogador a menos disto da pista (distância no chão, em metros)
   },
 
   init() {
