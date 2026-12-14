@@ -46,7 +46,8 @@ AFRAME.registerComponent('plane-scanner', {
     this.resolve(anchors);
   },
 
-  tick() {
+  tick() { try { this._tick(); } catch (e) { DR.reportError('plane-scanner', e); } },
+  _tick() {
     if (!this.active) return;
     const sc = this.el.sceneEl, frame = sc.frame;
     if (!frame) return;
@@ -292,7 +293,8 @@ AFRAME.registerComponent('world-anchor', {
     this.targets = [document.getElementById('room'), document.getElementById('world')].filter(Boolean);
     this.want = this.el.is('ar-mode');          // a âncora cria-se no próximo tick, dentro de uma imagem ativa
   },
-  tick() {
+  tick() { try { this._tick(); } catch (e) { DR.reportError('world-anchor', e); } },
+  _tick() {
     const sc = this.el, frame = sc.frame;
     if (!frame || !sc.is('ar-mode') || !this.targets.length) return;
     const ref = sc.renderer.xr.getReferenceSpace();
@@ -311,7 +313,9 @@ AFRAME.registerComponent('world-anchor', {
     // pistas coladas a planos
     DR.bound.clues = DR.bound.clues.filter((el) => el.parentNode);
     DR.bound.clues.forEach((el) => {
-      const s = el.planeSrc, pose = frame.getPose(s.plane.planeSpace, ref);
+      const s = el.planeSrc;
+      let pose = null;
+      try { pose = frame.getPose(s.plane.planeSpace, ref); } catch (e) { pose = null; }   // plano que o Quest deixou de seguir
       if (!pose) return;
       this.P.fromArray(pose.transform.matrix);
       this.p.copy(s.local).applyMatrix4(this.P);
@@ -320,7 +324,9 @@ AFRAME.registerComponent('world-anchor', {
       el.object3D.position.copy(this.p);
     });
     DR.bound.masks.forEach((m) => {
-      const s = m.userData.src, pose = frame.getPose(s.plane.planeSpace, ref);
+      const s = m.userData.src;
+      let pose = null;
+      try { pose = frame.getPose(s.plane.planeSpace, ref); } catch (e) { pose = null; }
       if (!pose) return;
       this.P.fromArray(pose.transform.matrix);
       m.matrix.copy(this.Ai).multiply(this.P).multiply(this.T.makeTranslation(0, s.recess, 0));

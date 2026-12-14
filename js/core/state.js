@@ -50,3 +50,19 @@
 })();
 
 DR.bound = { clues: [], masks: [] };   // pistas e máscaras que seguem planos WebXR
+
+/* Erros: um erro numa parte do jogo (por exemplo, uma função de RM que o browser do Quest não aceita) não pode
+ * parar as outras. Cada componente sensível corre dentro de DR.safe; o erro aparece uma vez dentro dos óculos. */
+DR.VERSION = '20261214-r8';
+DR._errSeen = {};
+DR.reportError = function (where, e) {
+  const msg = (e && (e.message || e.name)) || String(e);
+  const key = where + ':' + msg;
+  if (DR._errSeen[key]) return;
+  DR._errSeen[key] = true;
+  console.error('[' + where + ']', e);
+  try { if (DR.ui && DR.ui.toast) DR.ui.toast('Erro em ' + where + ': ' + msg, 8000); } catch (e2) { /* nada */ }
+};
+DR.safe = function (where, fn) { return function () { try { return fn.apply(this, arguments); } catch (e) { DR.reportError(where, e); } }; };
+window.addEventListener('error', (ev) => DR.reportError('página', ev.error || ev.message));
+window.addEventListener('unhandledrejection', (ev) => DR.reportError('página', ev.reason));

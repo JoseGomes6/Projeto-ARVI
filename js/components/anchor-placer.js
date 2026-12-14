@@ -107,7 +107,8 @@ AFRAME.registerComponent('anchor-placer', {
     DR.ui.placing(this.anchors.length, this.min);
   },
 
-  tick() {
+  tick() { try { this._tick(); } catch (e) { DR.reportError('anchor-placer', e); } },
+  _tick() {
     if (!this.active) return;
     const sc = this.el.sceneEl;
     let hit = null;

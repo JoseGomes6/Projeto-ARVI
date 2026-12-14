@@ -84,6 +84,7 @@
       button(root, X, 0.035, W, H, { label: 'Como jogar', size: 0.4 }, 'Ver os gestos e os botões', () => DR.panels.controls());
       button(root, 0, -0.11, 0.4, 0.1, { label: 'Voltar ao jogo', size: 0.38, line: '#b3121a' }, 'Fechar o menu', () => DR.panels.close());
       label(root, 0, -0.22, 0.6, 0.045, 'Aponta a luz e carrega no gatilho · B fecha', { size: 0.55, fg: '#8d8882', bg: 'transparent', line: 'transparent' });
+      label(root, 0, -0.265, 0.6, 0.035, 'versão ' + DR.VERSION, { size: 0.55, fg: '#55524e', bg: 'transparent', line: 'transparent' });
     },
 
     controls() {

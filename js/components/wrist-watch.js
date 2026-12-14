@@ -5,7 +5,8 @@
  *  - no computador, o relógio está em baixo à esquerda da vista e a tecla N mostra/esconde os mosaicos;
  *  - redesenha o mostrador e os mosaicos quando se encontra uma pista ou se muda de nível. */
 AFRAME.registerComponent('wrist-watch', {
-  init() {
+  init() { try { this._init(); } catch (e) { DR.reportError('wrist-watch', e); } },
+  _init() {
     this.open = false;
     this.vr = false;
     this.k = 0;                                              // 0 escondido → 1 aberto (animação)
@@ -81,7 +82,8 @@ AFRAME.registerComponent('wrist-watch', {
     DR.audio.click();
   },
 
-  tick(t, dtMs) {
+  tick(t, dtMs) { try { this._tick(t, dtMs); } catch (e) { DR.reportError('wrist-watch', e); } },
+  _tick(t, dtMs) {
     const sc = this.el.sceneEl, xr = sc.is('vr-mode') || sc.is('ar-mode');
     if (xr && !this.vr) this.attachToHand();
     if (xr && this.vr) {

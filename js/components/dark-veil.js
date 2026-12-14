@@ -7,7 +7,8 @@
 AFRAME.registerComponent('above-veil', {
   schema: { order: { default: 10004 } },
   init() { this.done = new WeakSet(); },
-  tick() {
+  tick() { try { this._tick(); } catch (e) { DR.reportError('above-veil', e); } },
+  _tick() {
     this.el.object3D.traverse((o) => {
       if (!o.isMesh || this.done.has(o)) return;
       this.done.add(o);
@@ -49,7 +50,8 @@ AFRAME.registerComponent('dark-veil', {
     this.cam = new THREE.Vector3();
   },
 
-  tick(t) {
+  tick(t) { try { this._tick(t); } catch (e) { DR.reportError('dark-veil', e); } },
+  _tick(t) {
     const sc = this.el;
     // enquanto o Quest lê a sala (ou se marca a sala) o véu sai: o jogador tem de ver a sala real e a malha vermelha
     const active = sc.is('ar-mode') && DR.state.phase !== 'placing';

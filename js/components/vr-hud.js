@@ -50,7 +50,8 @@ AFRAME.registerComponent('vr-hud', {
     if (this.f.dot(this.w) < 0.77) this.place(mesh, dist, dy, 0.06); else mesh.lookAt(this.h);
   },
 
-  tick(t) {
+  tick(t) { try { this._tick(t); } catch (e) { DR.reportError('vr-hud', e); } },
+  _tick(t) {
     const sc = this.el.sceneEl;
     const xr = sc.is('vr-mode') || sc.is('ar-mode');
     let dom = false;
