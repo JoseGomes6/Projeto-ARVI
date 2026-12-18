@@ -12,7 +12,7 @@ AFRAME.registerComponent('above-veil', {
     this.el.object3D.traverse((o) => {
       if (!o.isMesh || this.done.has(o)) return;
       this.done.add(o);
-      o.renderOrder = this.data.order;
+      o.renderOrder = this.data.order + (o.userData.layer || 0);
       (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => { if (m) { m.transparent = true; m.needsUpdate = true; } });
     });
   },

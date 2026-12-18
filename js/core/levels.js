@@ -54,8 +54,12 @@
         el.addEventListener('interact', () => collectPiece(el));
         track(el);
       });
-      // os cubos ficam numa prateleira na parede, ao lado da porta (como o teclado no nível 1)
-      stationEl = track(DR.props.cubePuzzle(DR.props.doorSpot(layout.door, 1.35, 1.05), { solution, faces, rots, onSolved: () => DR.levels.complete(2) }));
+      // os cubos ficam pousados numa superfície ao acaso: de preferência uma mesa ou um móvel; senão o chão ou uma parede
+      let spot = layout.pick(1, { kinds: ['table', 'object'], minDist: 1.2 })[0];
+      if (!spot || (spot.kind !== 'table' && spot.kind !== 'object')) spot = spot && spot.kind === 'floor' ? spot : (layout.pick(1, { kinds: ['floor'], minDist: 1.2 })[0] || spot);
+      if (spot && spot.kind === 'wall') { spot = Object.assign({}, spot, { pos: spot.pos.clone() }); spot.pos.y = 1.05; }   // parede: prateleira à altura da cintura
+      if (spot && spot.kind === 'ceiling') spot = Object.assign({}, spot, { kind: 'floor', pos: new THREE.Vector3(spot.pos.x, 0, spot.pos.z), normal: new THREE.Vector3(0, 1, 0) });   // nunca no teto
+      stationEl = track(DR.props.cubePuzzle(spot, { solution, faces, rots, onSolved: () => DR.levels.complete(2) }));
     },
 
     3() {
@@ -152,7 +156,7 @@
         b.object3D.getWorldPosition(v1); return da - v1.distanceTo(v2);
       });
       text = describeDirection(left[0], cam);
-    } else if (stationEl) text = 'Já tens o que precisas. Procura o ' + (st.level === 1 ? 'teclado' : st.level === 2 ? 'puzzle dos cubos' : 'altar') + ', ao lado da porta.';
+    } else if (stationEl) text = 'Já tens o que precisas. Procura ' + (st.level === 1 ? 'o teclado, ao lado da porta' : st.level === 2 ? 'o puzzle dos cubos (está pousado numa mesa ou noutra superfície)' : 'o altar, ao lado da porta') + '.';
     else return;
     lastHint = now;
     DR.audio.hint();
@@ -188,11 +192,11 @@
   /** Instruções do nível escritas na parede ao lado da porta, do lado oposto à estação (teclado/cubos/altar). */
   function placeSign(n) {
     const d = layout.door, n0 = new THREE.Vector3(d.normal.x, 0, d.normal.z).normalize(), tangent = new THREE.Vector3(-n0.z, 0, n0.x);
-    const st = DR.props.doorSpot(d, n === 2 ? 1.35 : n === 3 ? 0.9 : 0.85, 1.2);
+    const st = DR.props.doorSpot(d, n === 3 ? 0.9 : 0.85, 1.2);
     const side = Math.sign(st.pos.clone().sub(d.pos).dot(tangent)) || 1;
     const solids = document.querySelector('a-scene').systems['dr-interaction'].solids;
     let spot = DR.props.doorSpot(d, -side * 1.5, 1.45, true);
-    if (solids.length && !spot.snapped) spot = DR.props.doorSpot(d, side * (n === 2 ? 2.7 : 2.25), 1.45, true);   // sem parede desse lado: depois da estação
+    if (solids.length && !spot.snapped) spot = DR.props.doorSpot(d, side * 2.25, 1.45, true);   // sem parede desse lado: depois da estação
     return track(DR.props.wallSign(spot, n));
   }
 
@@ -214,14 +218,14 @@
    *  de tudo, por isso funciona igual no computador, em RV e em RM. */
   function whiteout() {
     const cam = document.querySelector('a-scene').camera;
-    const sm = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, side: THREE.BackSide, depthTest: false, depthWrite: false, toneMapped: false });
+    const sm = new THREE.MeshBasicMaterial({ color: 0xbfb7aa, transparent: true, opacity: 0, side: THREE.BackSide, depthTest: false, depthWrite: false, toneMapped: false });   // luz quente e suave, não branco puro
     const sphere = new THREE.Mesh(new THREE.SphereGeometry(0.5, 24, 16), sm);
     sphere.renderOrder = 10020;
     const c = document.createElement('canvas'); c.width = 1024; c.height = 300;
     const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
     const pm = new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0, depthTest: false, depthWrite: false, toneMapped: false });
-    const plane = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.8 * 300 / 1024), pm);
-    plane.position.set(0, 0, -0.42); plane.renderOrder = 10021;
+    const plane = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.6 * 300 / 1024), pm);
+    plane.position.set(0, 0, -1.4); plane.renderOrder = 10021;          // longe e pequeno: não vem para cima da cara
     cam.add(sphere); cam.add(plane);
     // temporizador normal (não requestAnimationFrame): dentro dos óculos o browser pára o requestAnimationFrame da página
     const tween = (mat, a, b, ms) => new Promise((res) => {
@@ -233,7 +237,7 @@
       }, 16);
     });
     return {
-      fade: (a, b, ms) => tween(sm, a, b, ms),
+      fade: (a, b, ms) => tween(sm, a * 0.92, b * 0.92, ms),
       fadeTitle: (a, b, ms) => tween(pm, a, b, ms),
       title(t, sub) {
         const g = c.getContext('2d'); g.clearRect(0, 0, 1024, 300);
@@ -319,23 +323,40 @@
         if (fx) fx.dispose();
         return;
       }
-      // final: a porta abre
+      // final: a porta abre, a luz branca enche tudo e aparece o ecrã do fim (à parte, com a sala escondida)
       ending = true;
+      clearInterval(guideTimer);
       DR.ui.say(S.levels[n].outro);
       DR.audio.door();
+      DR.haptic('both', 0.8, 700);
       const dc = door && door.components['door-prop'];
       if (dc) dc.open();
-      await U.sleep(3600);
-      DR.ui.flash('white', 1500);
-      await U.sleep(1200);
+      await U.sleep(2600);
+      let fx = null;
+      try {
+        fx = whiteout();
+        await fx.fade(0, 1, 1300);
+        fx.title('Fim · Escapaste', 'Tu és o Sujeito 17.');
+        await fx.fadeTitle(0, 1, 600);
+        await U.sleep(2600);
+      } catch (e) { DR.reportError('fim do jogo', e); }
       st.phase = 'ended';
-      clearInterval(guideTimer);
       DR.audio.stopAmbience();
       DR.ui.clearSay();
-      if (n >= 3) DR.ui.say(S.ending, { journal: false });
-      DR.ui.endScreen((performance.now() - st.startedAt) / 1000);
-      if (DR.ui.isHeadset()) DR.panels.finish();
+      const secs = (performance.now() - st.startedAt) / 1000;
+      DR.ui.endScreen(secs);
+      if (DR.ui.isHeadset()) DR.panels.finish(secs);
+      else DR.ui.say(S.ending, { journal: false });
       DR.bus.emit('hud-changed', null);
+      try { if (fx) { await fx.fadeTitle(1, 0, 400); await fx.fade(1, 0, 1000); fx.dispose(); } } catch (e) { /* nada */ }
+    },
+
+    /** Jogar outra vez sem sair dos óculos: a mesma sala, novos números e pistas, a começar no nível 1. */
+    restart() {
+      DR.panels.close();
+      this.cleanup();
+      DR.audio.startAmbience();
+      this.begin(layout);
     },
 
     hintNow: () => giveHint(false),

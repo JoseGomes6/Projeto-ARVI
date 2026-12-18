@@ -106,7 +106,7 @@
       // ordem das faces do BoxGeometry: +x, -x, +y, -y, +z, -z
       const mats = [face(this.faces[1]), face(this.faces[3]), blank, blank, face(this.faces[0]), face(this.faces[2])];
       this.mesh = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.2, 0.2), mats);
-      this.mesh.castShadow = this.mesh.receiveShadow = true;
+      this.mesh.castShadow = this.mesh.receiveShadow = false;   // sem sombras da lanterna (faziam recortes estranhos)
       this.mesh.rotation.y = this.cur;
       this.el.setObject3D('mesh', this.mesh);
       this.setGlow(0x000000);
@@ -141,7 +141,9 @@
       const g = new THREE.Group();
       const stone = new THREE.MeshStandardMaterial({ map: DR.textures.surface('metal'), color: 0x8a8a8a, roughness: 0.7, metalness: 0.4 });
       const base = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.05, 0.3), stone);
-      base.position.y = -0.025; base.castShadow = base.receiveShadow = true; g.add(base);
+      base.position.y = -0.025; base.castShadow = base.receiveShadow = false; g.add(base);
+      // luz própria, quente e fraca, por cima da prateleira: os cubos leem-se sem apontar a lanterna
+      const lamp = new THREE.PointLight(0xffd9a8, 1.4, 1.4, 1.6); lamp.position.set(0, 0.42, 0.42); g.add(lamp);
       this.el.setObject3D('mesh', g);
       this.cubes = [];
       for (let i = 0; i < 4; i++) {
@@ -458,6 +460,7 @@
       el.setAttribute('rotation', `0 ${yaw} 0`);
       el.cubeCfg = cfg;
       el.setAttribute('cube-puzzle', '');
+      el.setAttribute('above-veil', '');                  // em RM vê-se às escuras, como o teclado e o altar
       this.container().appendChild(el);
       return el;
     },

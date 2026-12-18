@@ -39,7 +39,8 @@
     }
     sc.camera.getWorldPosition(backdrop.position);
     sc.object3D.add(backdrop);
-    ['world', 'room'].forEach((id) => { const e = document.getElementById(id); if (e) e.object3D.visible = false; });
+    // a sala, o telemóvel e a lanterna escondem-se (estão mais perto e tapariam os botões)
+    ['world', 'room', 'phone', 'torch'].forEach((id) => { const e = document.getElementById(id); if (e) e.object3D.visible = false; });
     DR.bus.emit('paused', true);
   }
   function endPause() {
@@ -48,7 +49,7 @@
     st.paused = false;
     st.startedAt += performance.now() - pausedAt;    // o tempo em pausa não conta
     if (backdrop && backdrop.parent) backdrop.parent.remove(backdrop);
-    ['world', 'room'].forEach((id) => { const e = document.getElementById(id); if (e) e.object3D.visible = true; });
+    ['world', 'room', 'phone', 'torch'].forEach((id) => { const e = document.getElementById(id); if (e) e.object3D.visible = true; });
     DR.bus.emit('paused', false);
   }
 
@@ -75,7 +76,7 @@
     } else {
       el(root, { position: '0 0 -0.004', 'ui-button': { w, h, static: true, bg: '#08080a', line: '#7d1218' } });
       label(root, -0.07, h / 2 - 0.05, w - 0.3, 0.07, title, { size: 0.6, fg: '#e6dcd2', bg: '#08080a', line: '#08080a', align: 'left' });
-      button(root, w / 2 - 0.1, h / 2 - 0.05, 0.16, 0.065, { label: 'Fechar  B', size: 0.42 }, 'Fechar', () => DR.panels.close());
+      if (!opts.noClose) button(root, w / 2 - 0.1, h / 2 - 0.05, 0.16, 0.065, { label: 'Fechar  B', size: 0.42 }, 'Fechar', () => DR.panels.close());
     }
     DR.state.modal = true;
     DR.audio.click();
@@ -151,11 +152,14 @@
     },
 
     /** Fim de jogo dentro do headset (o ecrã 2D não se vê). */
-    finish() {
-      const root = openRoot(0.6, 0.52, 'Fim', null);
-      textBox(root, 0.03, 0.2, 'Conseguiste sair.\nPistas: ' + DR.state.foundTotal() + ' de ' + DR.state.totalClues() + '.');
-      button(root, 0, -0.115, 0.46, 0.085, { label: 'Jogar outra vez', size: 0.42 }, 'Jogar outra vez', () => location.reload());
-      button(root, 0, -0.215, 0.46, 0.085, { label: 'Sair do VR', size: 0.42 }, 'Sair do VR', () => { const sc = document.getElementById('scene'); try { sc.exitVR(); } catch (e) { location.reload(); } });
+    finish(secs) {
+      // ecrã do fim à parte (fundo escuro, sala escondida), sem botão de fechar
+      const root = openRoot(0.82, 0.7, 'Escapaste', null, { pause: true, noClose: true });
+      current.locked = true;
+      const st = DR.state, m = Math.floor((secs || 0) / 60), s = Math.round((secs || 0) % 60);
+      textBox(root, 0.08, 0.36, DR.story.ending.join(' ') + '\n\nTempo: ' + m + ' min ' + String(s).padStart(2, '0') + ' s\nPistas: ' + st.foundTotal() + ' de ' + st.totalClues(), 0.74);
+      button(root, -0.19, -0.23, 0.34, 0.095, { label: 'Jogar outra vez', size: 0.36, line: '#b3121a' }, 'Jogar outra vez', () => DR.levels.restart());
+      button(root, 0.19, -0.23, 0.34, 0.095, { label: 'Sair dos óculos', size: 0.36 }, 'Sair dos óculos', () => { const sc = document.getElementById('scene'); try { DR.panels.close(); sc.exitVR(); } catch (e) { location.reload(); } });
     },
 
     /* ---------------- NÍVEL 1: teclado ---------------- */
@@ -228,5 +232,5 @@
     },
   };
 
-  DR.bus.on('cancel', () => { if (current) DR.panels.close(); });
+  DR.bus.on('cancel', () => { if (current && !current.locked) DR.panels.close(); });
 })();

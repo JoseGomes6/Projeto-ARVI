@@ -24,10 +24,12 @@ AFRAME.registerComponent('ui-button', {
     this.tex = DR.textures.texFrom(this.canvas);
     const mat = new THREE.MeshBasicMaterial({ map: this.tex, toneMapped: false, transparent: D.bg === 'transparent' });
     this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(D.w, D.h), mat);
+    this.mesh.userData.layer = D.static ? 0 : 2;          // ordem de desenho: placas atrás, botões à frente
     if (D.depth > 0) {
       // botão físico: corpo com espessura (aresta escura) e a face desenhada à frente
       this.body = new THREE.Mesh(new THREE.BoxGeometry(D.w + 0.008, D.h + 0.008, D.depth), new THREE.MeshBasicMaterial({ color: 0x141416, toneMapped: false }));
       this.body.position.z = D.depth / 2;
+      this.body.userData.layer = 1;
       this.mesh.position.z = D.depth + 0.0008;
       this.cap = new THREE.Group(); this.cap.add(this.body, this.mesh);
       this.el.setObject3D('mesh', this.cap);

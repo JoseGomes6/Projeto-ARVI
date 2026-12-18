@@ -36,7 +36,7 @@
           'Há 4 fragmentos escondidos. Procura o brilho ténue e ilumina-os com a lanterna.',
           'Aponta a luz a um fragmento e carrega no gatilho para o recolher.',
           'Cada fragmento mostra o símbolo certo de um cubo; os riscos dizem qual (cubo 1 a 4).',
-          'Vai ao puzzle dos 4 cubos e roda cada cubo (gatilho) até mostrar o seu símbolo.',
+          'Procura o puzzle dos 4 cubos, pousado numa mesa, e roda cada cubo (gatilho) até mostrar o seu símbolo.',
         ],
         clues: [
           'Um fragmento de fotografia. Alguém riscou um símbolo por cima.',

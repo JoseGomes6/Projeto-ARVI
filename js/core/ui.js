@@ -26,7 +26,7 @@
       draw(); setInterval(draw, 120);
       DR.bus.on('help', () => {
         if (DR.state.phase === 'placing') return;
-        if (this.isHeadset()) { if (DR.panels.isOpen()) DR.panels.close(); else if (DR.state.phase === 'playing') DR.panels.menu(); }
+        if (this.isHeadset()) { if (DR.panels.isOpen()) { if (DR.state.phase === 'playing') DR.panels.close(); } else if (DR.state.phase === 'playing') DR.panels.menu(); }
         else this.toggleModal('modal-help');
       });
     },
