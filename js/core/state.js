@@ -53,7 +53,7 @@ DR.bound = { clues: [], masks: [] };   // pistas e máscaras que seguem planos W
 
 /* Erros: um erro numa parte do jogo (por exemplo, uma função de RM que o browser do Quest não aceita) não pode
  * parar as outras. Cada componente sensível corre dentro de DR.safe; o erro aparece uma vez dentro dos óculos. */
-DR.VERSION = '20261214-r14';
+DR.VERSION = '20261218-r15';
 DR._errSeen = {};
 DR.reportError = function (where, e) {
   const msg = (e && (e.message || e.name)) || String(e);
@@ -66,3 +66,18 @@ DR.reportError = function (where, e) {
 DR.safe = function (where, fn) { return function () { try { return fn.apply(this, arguments); } catch (e) { DR.reportError(where, e); } }; };
 window.addEventListener('error', (ev) => DR.reportError('página', ev.error || ev.message));
 window.addEventListener('unhandledrejection', (ev) => DR.reportError('página', ev.reason));
+
+/* Vibração dos comandos (WebXR Gamepad haptics). hand: 'right' (lanterna), 'left' ou 'both'.
+ * intensity 0–1, ms duração. Sem comandos (computador) não faz nada. */
+DR.haptic = function (hand, intensity, ms) {
+  const ids = hand === 'both' ? ['handR', 'handL'] : [hand === 'left' ? 'handL' : 'handR'];
+  ids.forEach((id) => {
+    try {
+      const el = document.getElementById(id), tc = el && el.components['tracked-controls'];
+      const src = tc && tc.controller, gp = src && src.gamepad;
+      if (!gp) return;
+      if (gp.hapticActuators && gp.hapticActuators[0] && gp.hapticActuators[0].pulse) gp.hapticActuators[0].pulse(intensity, ms);
+      else if (gp.vibrationActuator && gp.vibrationActuator.playEffect) gp.vibrationActuator.playEffect('dual-rumble', { duration: ms, strongMagnitude: intensity, weakMagnitude: intensity });
+    } catch (e) { /* comando sem vibração */ }
+  });
+};

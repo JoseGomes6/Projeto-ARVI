@@ -99,6 +99,7 @@
     else if (info.group === 'symbol') { if (!st.symbolsFound.includes(info.sym)) st.symbolsFound.push(info.sym); }
     else if (info.group === 'relation') st.relationsFound.push({ a: info.a, b: info.b });
     // o telemóvel guarda sozinho a pista (cada número na sua posição)
+    DR.haptic('both', 0.9, 160); setTimeout(() => DR.haptic('right', 0.6, 90), 230);     // vibração: encontraste uma pista
     if (info.group === 'digit') st.notes.push({ level: lv, kind: 'digit', value: info.value, dots: info.pos + 1 });
     else if (info.group === 'piece') st.notes.push({ level: lv, kind: 'fragment', sym: st.puzzleSolution[info.idx], dots: info.idx + 1 });
     else if (info.group === 'symbol') st.notes.push({ level: lv, kind: 'symbol', sym: info.sym });
@@ -166,14 +167,17 @@
     DR.audio.setListener(v2, fwd);
     if (st.modal) return;
     const now = performance.now();
-    // sinal de proximidade: "tic" localizado na direção da pista mais próxima
+    // sinal de proximidade: "pi" de detetor, vindo da direção da pista mais próxima; mais rápido e mais agudo
+    // quanto mais perto; ao alcance da lanterna (2,5 m) o comando também dá um toque leve a cada pi
     const left = pending();
     let best = null, bd = Infinity;
     left.forEach((e) => { e.object3D.getWorldPosition(v1); const d = v1.distanceTo(v2); if (d < bd) { bd = d; best = e; } });
-    if (best && bd < 4.5 && now > nextTick) {
+    if (best && bd < 6 && now > nextTick) {
       best.object3D.getWorldPosition(v1);
-      DR.audio.tick3d(v1.clone(), 0.16 * (1 - bd / 5));
-      nextTick = now + Math.max(350, Math.min(1700, bd * 380));
+      const near = Math.max(0, Math.min(1, 1 - (bd - 0.5) / 5.5));
+      DR.audio.beep(v1.clone(), near);
+      if (bd < 2.5) DR.haptic('right', 0.12 + 0.25 * near, 18);
+      nextTick = now + Math.max(140, Math.min(1500, 140 + (bd - 0.5) * 260));
     }
     // dica automática se ficares muito tempo sem progresso
     if (now - lastProgress > 80000 && now - lastHint > 60000) giveHint(true);
@@ -287,6 +291,7 @@
         clearInterval(guideTimer);
         DR.ui.say(S.levels[n].outro);
         DR.audio.door();
+        DR.haptic('both', 0.7, 500);
         const dc = door && door.components['door-prop'];
         if (dc) dc.open();
         await U.sleep(2200);

@@ -108,6 +108,23 @@
       o.connect(g); g.connect(pn); pn.connect(master);
       o.start(t); o.stop(t + 0.15);
     },
+    /** "Pi" de detetor: soa na direção da pista; quanto mais perto (near 0→1), mais agudo e mais forte. */
+    beep(pos, near) {
+      if (!ensure()) return;
+      const t = ctx.currentTime;
+      const o = ctx.createOscillator(), g = ctx.createGain(), pn = ctx.createPanner();
+      pn.panningModel = 'HRTF'; pn.distanceModel = 'linear'; pn.refDistance = 1; pn.maxDistance = 12; pn.rolloffFactor = 0.35;
+      if (pn.positionX) { pn.positionX.value = pos.x; pn.positionY.value = pos.y; pn.positionZ.value = pos.z; }
+      else pn.setPosition(pos.x, pos.y, pos.z);
+      o.type = 'triangle'; o.frequency.value = 900 + 900 * near;
+      const vol = 0.08 + 0.2 * near;
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(vol, t + 0.005);
+      g.gain.setValueAtTime(vol, t + 0.05);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.09);
+      o.connect(g); g.connect(pn); pn.connect(master);
+      o.start(t); o.stop(t + 0.12);
+    },
     step() { noise(0.09, 0.07, 260); tone(70 + Math.random() * 20, 0.08, 'sine', 0.06); },
     hint() { tone(523, 0.5, 'sine', 0.1); tone(659, 0.7, 'sine', 0.08, 0.15); },
     click() { tone(900, 0.06, 'square', 0.05); },

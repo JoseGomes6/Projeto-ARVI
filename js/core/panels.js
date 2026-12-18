@@ -39,6 +39,7 @@
     const dir = o.clone().sub(p), pitch = -Math.asin(dir.y / dir.length());
     root.setAttribute('rotation', `${THREE.MathUtils.radToDeg(pitch)} ${THREE.MathUtils.radToDeg(Math.atan2(dir.x, dir.z))} 0`);
     root.setAttribute('scale', '1.25 1.25 1.25');               // nos óculos, letra e alvos grandes
+    root.setAttribute('above-veil', '');                         // vê-se às escuras, sem precisar da lanterna
     document.getElementById('world').appendChild(root);
     if (opts.bare) {
       // só os botões a flutuar, com o título grande por cima (sem placa por trás)

@@ -92,6 +92,7 @@ AFRAME.registerSystem('dr-interaction', {
   activate() {
     if (!this.active() || !this.hover) return;
     DR.audio.click();
+    DR.haptic('right', 0.35, 30);
     this.hover.emit('interact');
   },
 });
