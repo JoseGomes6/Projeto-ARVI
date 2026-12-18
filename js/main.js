@@ -150,6 +150,8 @@
           anchors = (c.length >= 10 ? c : c.concat(marked)).concat(scanned.filter((a) => a.kind === 'door'));
         } else anchors = marked.concat(scanned);
       }
+      // só pontos que se alcançam de dentro da zona de jogo (boundary do Quest)
+      anchors = DR.bounds.filter(anchors);
       if (!anchors.some((a) => a.kind === 'door')) {
         // aponta para a porta verdadeira
         const d = await placingPhase({ virtual: false, single: true, min: 1,

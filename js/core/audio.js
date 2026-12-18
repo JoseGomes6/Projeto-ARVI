@@ -9,8 +9,12 @@
     if (!AC) return null;
     ctx = new AC();
     master = ctx.createGain();
-    master.gain.value = muted ? 0 : 0.7;
-    master.connect(ctx.destination);
+    master.gain.value = muted ? 0 : 1.0;
+    // altifalantes dos óculos: compressor + ganho para os sons sintetizados se ouvirem bem (sem saturar)
+    const comp = ctx.createDynamicsCompressor();
+    comp.threshold.value = -20; comp.knee.value = 12; comp.ratio.value = 4; comp.attack.value = 0.003; comp.release.value = 0.2;
+    const out = ctx.createGain(); out.gain.value = 2.2;
+    master.connect(comp); comp.connect(out); out.connect(ctx.destination);
     noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
     const d = noiseBuf.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -84,7 +88,7 @@
     isMuted: () => muted,
     toggleMute() {
       muted = !muted;
-      if (master) master.gain.value = muted ? 0 : 0.7;
+      if (master) master.gain.value = muted ? 0 : 1.0;
       return muted;
     },
     setListener(p, f) {

@@ -112,9 +112,17 @@
       const bs = button(root, X, 0.15, W, H, { label: som(), size: 0.36 }, 'Ligar ou desligar o som', () => { DR.audio.toggleMute(); set(bs, 'label', som()); });
       const bl = button(root, -X, 0.035, W, H, { label: luz(), size: 0.34 }, 'Ligar ou desligar a lanterna', () => { DR.bus.emit('torch-toggle'); setTimeout(() => set(bl, 'label', luz()), 30); });
       button(root, X, 0.035, W, H, { label: 'Como jogar', size: 0.4 }, 'Ver os gestos e os botões', () => DR.panels.controls());
-      button(root, 0, -0.11, 0.4, 0.1, { label: 'Continuar o jogo', size: 0.36, line: '#b3121a' }, 'Continuar o jogo', () => DR.panels.close());
-      label(root, 0, -0.22, 0.6, 0.045, 'Aponta a luz e carrega no gatilho · B fecha', { size: 0.55, fg: '#8d8882', bg: 'transparent', line: 'transparent' });
-      label(root, 0, -0.265, 0.6, 0.035, 'versão ' + DR.VERSION, { size: 0.55, fg: '#55524e', bg: 'transparent', line: 'transparent' });
+      // testar o som: toca um acorde (o gesto do gatilho também volta a ligar o áudio) e mostra o estado
+      const audioState = () => ({ running: 'a funcionar', suspended: 'suspenso', interrupted: 'interrompido', closed: 'fechado', none: 'ainda não iniciado' }[DR.audio.state()] || DR.audio.state());
+      let lv = null;
+      button(root, 0, -0.1, 0.5, 0.085, { label: 'Testar som', size: 0.4 }, 'Testar o som', () => {
+        DR.audio.wake();
+        if (DR.audio.isMuted()) { DR.audio.toggleMute(); set(bs, 'label', som()); }
+        setTimeout(() => { DR.audio.found(); set(lv, 'label', 'versão ' + DR.VERSION + ' · áudio: ' + audioState()); }, 80);
+      });
+      button(root, 0, -0.215, 0.4, 0.095, { label: 'Continuar o jogo', size: 0.36, line: '#b3121a' }, 'Continuar o jogo', () => DR.panels.close());
+      label(root, 0, -0.305, 0.6, 0.045, 'Aponta e carrega no gatilho · B fecha', { size: 0.55, fg: '#8d8882', bg: 'transparent', line: 'transparent' });
+      lv = label(root, 0, -0.35, 0.6, 0.035, 'versão ' + DR.VERSION + ' · áudio: ' + audioState(), { size: 0.55, fg: '#55524e', bg: 'transparent', line: 'transparent' });
     },
 
     controls() {

@@ -364,3 +364,59 @@ AFRAME.registerComponent('world-anchor', {
     });
   },
 });
+
+/* Zona de jogo (boundary do Quest). Em RM o jogador anda a pé e não pode sair da boundary, por isso as pistas
+ * têm de ficar ao alcance de dentro dela.
+ *  - Se o Quest der a boundary desenhada (espaço 'bounded-floor'), usa-se esse polígono (com 0,5 m de folga para as paredes);
+ *  - se não (boundary estacionária, o círculo no chão), usa-se um círculo de 3 m à volta de onde o jogador está. */
+AFRAME.registerComponent('play-bounds', {
+  init() { this.poly = null; this.space = null; this.asked = false; },
+  tick() { try { this._tick(); } catch (e) { DR.reportError('play-bounds', e); } },
+  _tick() {
+    const sc = this.el, frame = sc.frame;
+    if (!sc.is('ar-mode') || !frame) return;
+    const session = sc.renderer.xr.getSession();
+    if (!this.asked && session) {
+      this.asked = true;
+      session.requestReferenceSpace('bounded-floor').then((s) => { this.space = s; }).catch(() => { this.space = null; });
+    }
+    if (this.space && !this.poly && this.space.boundsGeometry && this.space.boundsGeometry.length >= 3) {
+      const pose = frame.getPose(this.space, sc.renderer.xr.getReferenceSpace());
+      if (!pose) return;
+      const m = new THREE.Matrix4().fromArray(pose.transform.matrix), v = new THREE.Vector3();
+      this.poly = Array.from(this.space.boundsGeometry).map((p) => { v.set(p.x, 0, p.z).applyMatrix4(m); return { x: v.x, z: v.z }; });
+    }
+  },
+});
+
+DR.bounds = {
+  /** Distância (no chão) de um ponto ao polígono: 0 se estiver dentro. */
+  outside(poly, x, z) {
+    if (inside(poly, x, z)) return 0;
+    let best = Infinity;
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      const ax = poly[j].x, az = poly[j].z, bx = poly[i].x, bz = poly[i].z;
+      const dx = bx - ax, dz = bz - az, L = dx * dx + dz * dz || 1;
+      const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L));
+      best = Math.min(best, Math.hypot(x - (ax + t * dx), z - (az + t * dz)));
+    }
+    return best;
+  },
+  /** Fica só com as âncoras que se alcançam de dentro da zona de jogo. A porta fica sempre. */
+  filter(anchors) {
+    const sc = document.querySelector('a-scene'), pb = sc.components['play-bounds'];
+    const poly = pb && pb.poly;
+    const c = new THREE.Vector3(); sc.camera.getWorldPosition(c);
+    const keep = (lim) => anchors.filter((a) => {
+      if (a.kind === 'door') return true;
+      if (poly) return this.outside(poly, a.pos.x, a.pos.z) <= lim;
+      return Math.hypot(a.pos.x - c.x, a.pos.z - c.z) <= lim + 2.5;     // círculo à volta do jogador
+    });
+    const enough = (l) => l.filter((a) => a.kind !== 'door').length >= 8;
+    let out = keep(0.5);
+    if (!enough(out)) out = keep(1.5);                 // sala apertada: alarga um pouco
+    if (!enough(out)) out = anchors;                   // não ficar sem pistas
+    DR.state.boundsInfo = (poly ? 'boundary do Quest' : 'círculo de 3 m') + ': ' + out.length + ' de ' + anchors.length + ' pontos';
+    return out;
+  },
+};

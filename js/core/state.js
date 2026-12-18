@@ -55,7 +55,7 @@ DR.bound = { clues: [], masks: [] };   // pistas e máscaras que seguem planos W
 
 /* Erros: um erro numa parte do jogo (por exemplo, uma função de RM que o browser do Quest não aceita) não pode
  * parar as outras. Cada componente sensível corre dentro de DR.safe; o erro aparece uma vez dentro dos óculos. */
-DR.VERSION = '20261218-r18';
+DR.VERSION = '20261218-r20';
 DR._errSeen = {};
 DR.reportError = function (where, e) {
   const msg = (e && (e.message || e.name)) || String(e);

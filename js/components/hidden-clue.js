@@ -234,7 +234,7 @@ AFRAME.registerComponent('clue-debug', {
       report.push(nm + ' (' + kind + ', ' + dist.toFixed(1) + ' m' + (blocked ? ', TAPADO' : '') + (!el.components['hidden-clue'].nearPlayer() ? ', aproxima-te' : '') + ')');
     });
     this.place();
-    if (announce || report.length) DR.ui.toast(missing.length ? 'Faltam ' + missing.length + ': ' + report.join(' · ') : 'Já encontraste todas as pistas deste nível.', 9000);
+    if (announce || report.length) DR.ui.toast((missing.length ? 'Faltam ' + missing.length + ': ' + report.join(' · ') : 'Já encontraste todas as pistas deste nível.') + (DR.state.boundsInfo ? ' [' + DR.state.boundsInfo + ']' : ''), 9000);
   },
 
   place() {
