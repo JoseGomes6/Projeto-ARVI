@@ -4,7 +4,7 @@
   let ctx = null, master = null, ambience = null, noiseBuf = null, muted = false;
 
   function ensure() {
-    if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return ctx; }
+    if (ctx) { if (ctx.state !== 'running' && ctx.state !== 'closed') ctx.resume().catch(() => {}); return ctx; }
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return null;
     ctx = new AC();
@@ -45,6 +45,9 @@
 
   DR.audio = {
     unlock: ensure,
+    /** Volta a ligar o áudio a partir de um gesto do jogador (o Quest pode suspendê-lo ao entrar nos óculos). */
+    wake() { if (ctx && ctx.state !== 'running' && ctx.state !== 'closed') ctx.resume().catch(() => {}); else if (!ctx) ensure(); },
+    state() { return ctx ? ctx.state : 'none'; },
     startAmbience() {
       if (!ensure() || ambience) return;
       const out = ctx.createGain(); out.gain.value = 0.0001;

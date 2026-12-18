@@ -61,6 +61,9 @@
         if (!session) return;
         session.addEventListener('select', action);
         session.addEventListener('squeezestart', () => DR.bus.emit('torch-toggle'));
+        // o Quest pode suspender o áudio ao entrar nos óculos: qualquer gesto volta a ligá-lo
+        ['selectstart', 'select', 'squeezestart'].forEach((ev) => session.addEventListener(ev, () => DR.audio.wake()));
+        DR.audio.wake();
       };
       scene.addEventListener('enter-vr', onXR);
       // Comandos Touch (Quest):
@@ -68,6 +71,10 @@
       //   X = menu 3D (ou concluir marcação) · stick esq. = andar · stick dir. = rodar
       //   telemóvel com as pistas: acorda ao olhar para ele, na mão esquerda (sem botão)
       const hr = document.getElementById('handR'), hl = document.getElementById('handL');
+      ['handR', 'handL'].forEach((id) => {
+        const h = document.getElementById(id);
+        if (h) ['triggerdown', 'gripdown', 'abuttondown', 'bbuttondown', 'xbuttondown', 'ybuttondown'].forEach((ev) => h.addEventListener(ev, () => DR.audio.wake()));
+      });
       if (hr) {
         hr.addEventListener('abuttondown', () => DR.bus.emit(DR.state.phase === 'placing' ? 'help' : 'hint'));
         hr.addEventListener('bbuttondown', () => DR.bus.emit('cancel'));

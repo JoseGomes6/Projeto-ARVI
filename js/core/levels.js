@@ -223,9 +223,14 @@
     const plane = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.8 * 300 / 1024), pm);
     plane.position.set(0, 0, -0.42); plane.renderOrder = 10021;
     cam.add(sphere); cam.add(plane);
+    // temporizador normal (não requestAnimationFrame): dentro dos óculos o browser pára o requestAnimationFrame da página
     const tween = (mat, a, b, ms) => new Promise((res) => {
       const t0 = performance.now();
-      (function step() { const k = Math.min(1, (performance.now() - t0) / ms); mat.opacity = a + (b - a) * k * k * (3 - 2 * k); if (k < 1) requestAnimationFrame(step); else res(); })();
+      const id = setInterval(() => {
+        const k = Math.min(1, (performance.now() - t0) / ms);
+        mat.opacity = a + (b - a) * k * k * (3 - 2 * k);
+        if (k >= 1) { clearInterval(id); res(); }
+      }, 16);
     });
     return {
       fade: (a, b, ms) => tween(sm, a, b, ms),
@@ -295,20 +300,23 @@
         const dc = door && door.components['door-prop'];
         if (dc) dc.open();
         await U.sleep(2200);
-        const fx = whiteout();
-        await fx.fade(0, 1, 1100);
-        const next = S.levels[n + 1];
-        fx.title(next.title, next.sub);
-        await fx.fadeTitle(0, 1, 500);
-        // por trás do branco: porta fechada de novo e o nível seguinte montado
-        if (door) DR.props.remove(door);
-        door = DR.props.door(layout.door);
+        let fx = null;
+        try {
+          fx = whiteout();
+          await fx.fade(0, 1, 1100);
+          const next = S.levels[n + 1];
+          fx.title(next.title, next.sub);
+          await fx.fadeTitle(0, 1, 500);
+        } catch (e) { DR.reportError('passagem de nível', e); }
+        // por trás do branco: porta fechada de novo e o nível seguinte montado (acontece sempre)
+        try { if (door) DR.props.remove(door); door = DR.props.door(layout.door); } catch (e) { DR.reportError('porta', e); }
         ending = false;
         this.start(n + 1);
-        await U.sleep(2000);
-        await fx.fadeTitle(1, 0, 400);
-        await fx.fade(1, 0, 1100);
-        fx.dispose();
+        try {
+          await U.sleep(2000);
+          if (fx) { await fx.fadeTitle(1, 0, 400); await fx.fade(1, 0, 1100); }
+        } catch (e) { DR.reportError('passagem de nível', e); }
+        if (fx) fx.dispose();
         return;
       }
       // final: a porta abre

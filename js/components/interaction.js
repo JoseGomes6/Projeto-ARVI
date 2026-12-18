@@ -53,7 +53,7 @@ AFRAME.registerSystem('dr-interaction', {
   },
 
   tick() {
-    if (!this.active()) { if (this.hover) this.setHover(null); if (this.dot) this.dot.visible = false; return; }
+    if (!this.active()) { if (this.hover) this.setHover(null); if (this.dot) this.dot.visible = false; if (this.laser) this.laser.visible = false; return; }
     this.aim(this.o, this.d);
     this.ray.set(this.o, this.d);
     this.ray.far = 7;
@@ -87,6 +87,21 @@ AFRAME.registerSystem('dr-interaction', {
     const onButton = best && bestP && best.components['ui-button'];
     this.dot.visible = !!onButton;
     if (onButton) this.dot.position.copy(bestP);
+    // em pausa a sala e o feixe ficam escondidos: um raio fino mostra para onde apontas
+    if (!this.laser) {
+      const g = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(0, 0, -1)]);
+      this.laser = new THREE.Line(g, new THREE.LineBasicMaterial({ color: 0xffd08a, transparent: true, opacity: 0.7, depthTest: false, toneMapped: false }));
+      this.laser.renderOrder = 10014; this.laser.frustumCulled = false; this.el.object3D.add(this.laser);
+    }
+    const showLaser = !!DR.state.paused;
+    this.laser.visible = showLaser;
+    if (showLaser) {
+      const len = onButton ? this.o.distanceTo(bestP) : 1.6;
+      const pos = this.laser.geometry.attributes.position;
+      pos.setXYZ(0, this.o.x, this.o.y, this.o.z);
+      pos.setXYZ(1, this.o.x + this.d.x * len, this.o.y + this.d.y * len, this.o.z + this.d.z * len);
+      pos.needsUpdate = true;
+    }
   },
 
   activate() {

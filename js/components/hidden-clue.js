@@ -99,6 +99,7 @@ AFRAME.registerComponent('hidden-clue', {
   },
 
   tick(t, dtMs) {
+    if (window.DR && DR.state.paused) return;          // jogo em pausa (menu do X)
     const dt = Math.min(dtMs, 100) / 1000;
     const beam = this.el.sceneEl.systems.torch.beam;
     let k = 0;

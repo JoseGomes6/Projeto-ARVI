@@ -9,6 +9,7 @@
     mode: 'demo',          // 'demo' | 'xr'
     space: 'auto',         // 'auto' (hit-test / sala procedural) | 'manual'
     xrKind: null,          // 'ar' | 'vr' quando em sessão XR
+    paused: false,         // menu do X aberto: o jogo está parado
     phase: 'menu',         // menu | placing | playing | ended
     modal: false,          // painel 3D aberto
     level: 0,
@@ -34,6 +35,7 @@
     reset() {
       this.phase = 'menu';
       this.modal = false;
+      this.paused = false;
       this.level = 0;
       this.levelClues = { 1: 0, 2: 0, 3: 0 };
       this.code = [];
@@ -53,7 +55,7 @@ DR.bound = { clues: [], masks: [] };   // pistas e máscaras que seguem planos W
 
 /* Erros: um erro numa parte do jogo (por exemplo, uma função de RM que o browser do Quest não aceita) não pode
  * parar as outras. Cada componente sensível corre dentro de DR.safe; o erro aparece uma vez dentro dos óculos. */
-DR.VERSION = '20261218-r15';
+DR.VERSION = '20261218-r18';
 DR._errSeen = {};
 DR.reportError = function (where, e) {
   const msg = (e && (e.message || e.name)) || String(e);

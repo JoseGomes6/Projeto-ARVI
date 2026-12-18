@@ -26,9 +26,36 @@
   }
   const set = (e, k, v) => e.setAttribute('ui-button', k, v);
 
+  /* ---------- PAUSA (menu do X): o jogo pára e só se vê o menu ---------- */
+  let backdrop = null, pausedAt = 0;
+  function startPause() {
+    const st = DR.state;
+    if (st.paused) return;
+    st.paused = true; pausedAt = performance.now();
+    const sc = document.querySelector('a-scene');
+    if (!backdrop) {
+      backdrop = new THREE.Mesh(new THREE.SphereGeometry(4, 32, 16), new THREE.MeshBasicMaterial({ color: 0x060608, side: THREE.BackSide, transparent: true, opacity: 0.985, depthTest: false, depthWrite: false, toneMapped: false }));
+      backdrop.renderOrder = 10008;                 // por cima da sala, do véu, da lanterna e do telemóvel; por baixo do menu
+    }
+    sc.camera.getWorldPosition(backdrop.position);
+    sc.object3D.add(backdrop);
+    ['world', 'room'].forEach((id) => { const e = document.getElementById(id); if (e) e.object3D.visible = false; });
+    DR.bus.emit('paused', true);
+  }
+  function endPause() {
+    const st = DR.state;
+    if (!st.paused) return;
+    st.paused = false;
+    st.startedAt += performance.now() - pausedAt;    // o tempo em pausa não conta
+    if (backdrop && backdrop.parent) backdrop.parent.remove(backdrop);
+    ['world', 'room'].forEach((id) => { const e = document.getElementById(id); if (e) e.object3D.visible = true; });
+    DR.bus.emit('paused', false);
+  }
+
   function openRoot(w, h, title, onClose, opts) {
     opts = opts || {};
-    DR.panels.close();
+    DR.panels.close(true);
+    if (opts.pause) startPause(); else endPause();
     const sc = document.querySelector('a-scene'), cam = sc.camera;
     const o = new THREE.Vector3(), f = new THREE.Vector3();
     cam.getWorldPosition(o); cam.getWorldDirection(f); f.y = 0; f.normalize();
@@ -39,8 +66,9 @@
     const dir = o.clone().sub(p), pitch = -Math.asin(dir.y / dir.length());
     root.setAttribute('rotation', `${THREE.MathUtils.radToDeg(pitch)} ${THREE.MathUtils.radToDeg(Math.atan2(dir.x, dir.z))} 0`);
     root.setAttribute('scale', '1.25 1.25 1.25');               // nos óculos, letra e alvos grandes
-    root.setAttribute('above-veil', '');                         // vê-se às escuras, sem precisar da lanterna
-    document.getElementById('world').appendChild(root);
+    root.setAttribute('above-veil', opts.pause ? 'order: 10010' : '');   // vê-se às escuras (e, em pausa, por cima do fundo)
+    // em pausa a sala (#world) fica escondida: o menu vai para a cena
+    (opts.pause ? document.querySelector('a-scene') : document.getElementById('world')).appendChild(root);
     if (opts.bare) {
       // só os botões a flutuar, com o título grande por cima (sem placa por trás)
       label(root, 0, h / 2 - 0.03, w, 0.1, title, { size: 0.78, fg: '#e6dcd2', bg: 'transparent', line: 'transparent' });
@@ -61,7 +89,8 @@
 
   DR.panels = {
     isOpen: () => !!current,
-    close() {
+    close(keepPause) {
+      if (!keepPause) endPause();
       if (!current) return;
       const c = current; current = null;
       c.cleanup.forEach((f) => f());
@@ -73,7 +102,7 @@
 
     /* ---------------- menu 3D (headset): os botões do ecrã 2D ---------------- */
     menu() {
-      const root = openRoot(0.7, 0.62, 'MENU', null, { bare: true });
+      const root = openRoot(0.7, 0.62, 'PAUSA', null, { bare: true, pause: true });
       const torch = () => document.querySelector('a-scene').systems.torch.comp;
       const som = () => (DR.audio.isMuted() ? 'Som: desligado' : 'Som: ligado');
       const luz = () => (torch() && !torch().on ? 'Lanterna: desligada' : 'Lanterna: ligada');
@@ -83,13 +112,13 @@
       const bs = button(root, X, 0.15, W, H, { label: som(), size: 0.36 }, 'Ligar ou desligar o som', () => { DR.audio.toggleMute(); set(bs, 'label', som()); });
       const bl = button(root, -X, 0.035, W, H, { label: luz(), size: 0.34 }, 'Ligar ou desligar a lanterna', () => { DR.bus.emit('torch-toggle'); setTimeout(() => set(bl, 'label', luz()), 30); });
       button(root, X, 0.035, W, H, { label: 'Como jogar', size: 0.4 }, 'Ver os gestos e os botões', () => DR.panels.controls());
-      button(root, 0, -0.11, 0.4, 0.1, { label: 'Voltar ao jogo', size: 0.38, line: '#b3121a' }, 'Fechar o menu', () => DR.panels.close());
+      button(root, 0, -0.11, 0.4, 0.1, { label: 'Continuar o jogo', size: 0.36, line: '#b3121a' }, 'Continuar o jogo', () => DR.panels.close());
       label(root, 0, -0.22, 0.6, 0.045, 'Aponta a luz e carrega no gatilho · B fecha', { size: 0.55, fg: '#8d8882', bg: 'transparent', line: 'transparent' });
       label(root, 0, -0.265, 0.6, 0.035, 'versão ' + DR.VERSION, { size: 0.55, fg: '#55524e', bg: 'transparent', line: 'transparent' });
     },
 
     controls() {
-      const root = openRoot(0.72, 0.7, 'Como jogar', null);
+      const root = openRoot(0.72, 0.7, 'Como jogar', null, { pause: true });
       textBox(root, 0.0, 0.5, [
         'Lanterna: aponta o comando direito',
         'Usar: aponta a luz e carrega no gatilho',
